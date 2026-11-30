@@ -112,7 +112,7 @@ because the engine does not count them.
 Expected effect for one room playing 8 hours: ~28,800 heartbeat requests →
 ~480.
 
-### Result (2026-11-30, local; production not measured yet)
+### Result (2026-11-30, deployed and measured on production)
 
 - `offset_clock.rs`; `snapshot` builds its `offset` block with it.
   `runtime_offset_tests::the_engine_offset_between_packets_matches_the_server`
@@ -141,4 +141,32 @@ Expected effect for one room playing 8 hours: ~28,800 heartbeat requests →
   compares the day, and asserts some gap crosses midnight.
 - Also fixed: `announceEngine` failed `tsc -p tsconfig.app.json` (payload
   type); the earlier "tsc clean" had checked the root config, which skips it.
-- After deploy: measure on production as in step 1.
+- Deployed 2026-11-30: `cb0deba94` (Worker `d5141b18`, Pages `index-BGD0AHGN.js`
+  on both URLs), then `abd2aab04` (Worker `df58caed`).
+- The first production measurement found a bug the 1 s heartbeat had hidden:
+  serde_json without `float_roundtrip` echoed a ping such as
+  `25565.399999976158` as `25565.39999997616`, a different double. The client
+  matches pongs exactly, so it dropped the pong, held its next ping back, and
+  the watchdog reconnected after 10 s of silence (once a minute while playing
+  or paused). Fixed by turning `float_roundtrip` on in ontime-core's normal
+  dependencies (it was on only for its tests, so they could not see it); e2e
+  `ws.mjs` sends that value and fails without the fix.
+
+Measured on production after both deploys, one editor screen, a minute each:
+
+| State   | Step 1                     | Step 2                                   |
+| ------- | -------------------------- | ---------------------------------------- |
+| playing | 61 `runtime-data`, 8 pings | 1 `runtime-data` (the 60 s net), 8 pings |
+| paused  | 61 `runtime-data`, 9 pings | 1 `runtime-data`, 8 pings                |
+| stopped | 9 pings                    | 8 pings                                  |
+
+No reconnects. `offset_engine.mjs` against production: the over/under moves
+5 s in 5 s with no packet, and a 1 s-heartbeat room stays quiet. The first of
+four runs, straight after the Pages deploy, failed with the engine not
+driving; the next three passed. Not reproduced since.
+
+New budget: a room with only engine screens costs ~60 requests an hour plus
+~27 a screen, so one room running 8 hours with 20 screens is about
+8 x (60 + 540) = **~4,800** a day (was ~33,000). Any screen without the
+engine (Companion, a script, an old bundle) brings back the 1 s heartbeat
+for that room while it is connected.
