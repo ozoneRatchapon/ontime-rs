@@ -59,14 +59,36 @@ const seconds = (text) => {
 };
 
 const browser = await launch();
+/** Prints what the page saw; replaced once the page exists. */
+let report = async () => {};
 try {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   const packets = [];
-  page.on('websocket', (socket) =>
+  // kept for the report printed on failure: the one failing production run
+  // (plan 017) left nothing to say why the engine was not driving
+  const evidence = [];
+  const started = Date.now();
+  const record = (kind, text) => evidence.push(`+${Date.now() - started}ms ${kind} ${String(text).slice(0, 300)}`);
+  page.on('console', (message) => record(`console.${message.type()}`, message.text()));
+  page.on('pageerror', (error) => record('pageerror', error.stack ?? error.message));
+  page.on('websocket', (socket) => {
+    record('ws.open', new URL(socket.url()).pathname);
+    socket.on('close', () => record('ws.close', ''));
+    socket.on('framesent', (frame) => record('ws.sent', frame.payload));
     socket.on('framereceived', (frame) => {
-      if (typeof frame.payload === 'string' && frame.payload.includes('"runtime-data"')) packets.push(Date.now());
-    }),
-  );
+      if (typeof frame.payload !== 'string') return;
+      if (frame.payload.includes('"runtime-data"')) packets.push(Date.now());
+      record('ws.received', frame.payload);
+    });
+  });
+  page.on('close', () => record('page.close', ''));
+  report = async () => {
+    if (!failed) return;
+    const status = await page.evaluate(() => window.__ontimeTimerEngine?.status()).catch((error) => error.message);
+    console.log(`  --   engine status: ${JSON.stringify(status)}`);
+    console.log(`  --   last ${Math.min(evidence.length, 80)} of ${evidence.length} page events:`);
+    evidence.slice(-80).forEach((line) => console.log(`       ${line}`));
+  };
   await page.goto(`${app}/editor?room=${room}`);
   const offset = page.getByTestId('offset').first();
   await offset.waitFor({ timeout: 20000 });
@@ -100,7 +122,10 @@ try {
   note('runtime-data packets in 5 s while playing at a 1 s heartbeat', playingQuiet);
   check('the editor said it counts by itself, so the room stays quiet', playingQuiet === 0, `(${playingQuiet})`);
   await call('/api/stop');
+} catch (error) {
+  check('the run finished', false, error.message);
 } finally {
+  await report();
   await browser.close();
   if (master) await fetch(`${api}/admin/rooms/${room}`, { method: 'DELETE', headers: auth });
 }

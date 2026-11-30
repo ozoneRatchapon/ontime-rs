@@ -163,7 +163,10 @@ Measured on production after both deploys, one editor screen, a minute each:
 No reconnects. `offset_engine.mjs` against production: the over/under moves
 5 s in 5 s with no packet, and a 1 s-heartbeat room stays quiet. The first of
 four runs, straight after the Pages deploy, failed with the engine not
-driving; the next three passed. Not reproduced since.
+driving; the next three passed. Not reproduced since. `offset_engine.mjs`
+now keeps the page's console, errors and socket frames (both ways) and, on
+any failure or throw, prints them with `__ontimeTimerEngine.status()`, so the
+next such run says why.
 
 New budget: a room with only engine screens costs ~60 requests an hour plus
 ~27 a screen, so one room running 8 hours with 20 screens is about
