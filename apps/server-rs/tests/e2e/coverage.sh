@@ -13,7 +13,7 @@ probe() { # method path
 echo "--- read paths (client fetches these on load) ---"
 for p in /data/rundowns /data/rundowns/current "/data/rundowns/$RID" /data/project /data/settings \
          /data/view-settings /data/custom-fields /data/url-presets /data/custom-views \
-         /data/session/info /data/report /data/assets/css /data/automations /data/db/all \
+         /data/session/info /data/report /data/assets/css /data/assets/css/example /data/automations /data/db/all \
          /data/settings/serverport /user/translations/translations.json; do
   probe GET "$p"
 done

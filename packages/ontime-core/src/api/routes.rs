@@ -232,6 +232,11 @@ pub fn handle(project: &mut Project, req: &ApiRequest, now: i64) -> ApiResponse 
         ["data", "assets", "css"] if req.method == HttpMethod::Get => {
             ApiResponse::text(project.css_override.clone())
         }
+        // "Load example CSS" in the editor: upstream's client asks for it, but
+        // no server answered, so the button only ever showed an error
+        ["data", "assets", "css", "example"] if req.method == HttpMethod::Get => {
+            ApiResponse::text(include_str!("../css_override_example.css"))
+        }
         ["data", "assets", "css"] => {
             let css = req
                 .body

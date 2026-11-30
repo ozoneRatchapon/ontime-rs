@@ -52,8 +52,11 @@ to get the new pages.
 
 ## Not done
 
-- "Load example CSS" asks for `GET /data/assets/css/example`, which the
-  Worker answers with 501 (only `/data/assets/css` is routed). That was
-  already broken before this plan and is left for its own fix.
+- ~~"Load example CSS" got 501~~ fixed afterwards (2026-11-30, not deployed
+  yet): upstream's client asks for `GET /data/assets/css/example`, which no
+  server answered, upstream's included. The Worker now serves upstream's
+  example stylesheet (`css_override_example.css`, a copy of
+  `apps/server/src/bundle/bundledCss.ts`; `tests/css_example_tests.rs` fails
+  if the two drift). Also probed in `tests/e2e/coverage.sh`.
 - The editor's own look (the operator's screens) is not themed. Only the views
   are.
