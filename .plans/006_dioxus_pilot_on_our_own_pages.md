@@ -3,6 +3,13 @@
 Status: **plan, waiting for approval** (2026-11-24). Proposed by the user:
 https://github.com/dioxuslabs/dioxus.
 
+Claude verdict (2026-11-30): **DEFER.** The three pages work and are covered
+by the browser suite (`people.mjs`, `members.mjs`); the pilot adds a second UI
+toolchain to the build and the Pages deploy for a gain (shared types) that no
+bug has asked for yet. Revisit when one of these holds: a type drift between
+`ontime-core` and `admin.ts`/`personSession.ts` causes a bug, these pages need
+a large change anyway, or the user approves it directly.
+
 ## Why only these pages
 
 - **Leave the rest alone.** The rest of the client is upstream's React UI,
