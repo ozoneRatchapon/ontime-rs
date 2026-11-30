@@ -92,6 +92,9 @@ export const getReconnectAttempts = () => reconnectAttempts;
 let hasConnected = false;
 /** Whether this socket has told the server it counts by itself (plan 017, 2b). */
 let engineAnnounced = false;
+type EngineState = { offsetClock?: unknown };
+/** The last `_engine` block the engine could not take, kept for when it has loaded. */
+let unfedEngineState: { state: EngineState | undefined; receivedAt: number } | null = null;
 let reconnectAttempts = 0;
 let lastContact = 0;
 let hasLoggedConnectionIssue = false;
@@ -107,8 +110,17 @@ export const connectSocket = () => {
     reconnectTimeout = null;
   }
 
-  // fire and forget: until it resolves, runtime-data is used as sent
-  void initTimerEngine();
+  // fire and forget: until it resolves, runtime-data is used as sent. The
+  // packet that came first is then fed late, or a cold load (the wasm fetched
+  // after the first packet) would leave the screen standing still until the
+  // next one, up to a minute away in a quiet room
+  void initTimerEngine().then((loaded) => {
+    if (loaded && unfedEngineState) {
+      const { state, receivedAt } = unfedEngineState;
+      unfedEngineState = null;
+      feedEngine(state, receivedAt);
+    }
+  });
 
   const socket = new WebSocket(websocketUrl);
   websocket = socket;
@@ -244,10 +256,7 @@ export const connectSocket = () => {
           patchRuntime(payload);
           // the Rust backend attaches the inputs the local engine needs; when it is
           // absent (or the engine did not load) the values above are used as they came
-          const engineState = (payload as { _engine?: { offsetClock?: unknown } })._engine;
-          if (applyEngineState(engineState) && engineState?.offsetClock !== undefined) {
-            announceEngine();
-          }
+          feedEngine((payload as { _engine?: EngineState })._engine, Date.now());
           updateDevTools(payload);
           break;
         }
@@ -532,6 +541,21 @@ export function maybeInvalidateRundownCache(revision: MaybeNumber, rundownId?: s
   const loadedRundownId = ontimeQueryClient.getQueryData<{ loaded: string }>(PROJECT_RUNDOWNS)?.loaded;
   if (!loadedRundownId || loadedRundownId === rundownId) {
     ontimeQueryClient.invalidateQueries({ queryKey: CURRENT_RUNDOWN_QUERY_KEY, exact: true });
+  }
+}
+
+/**
+ * Hands a packet's `_engine` block to the local engine and, once it carries the
+ * offset, tells the server this screen counts by itself.
+ */
+function feedEngine(state: EngineState | undefined, receivedAt: number) {
+  if (!applyEngineState(state, receivedAt)) {
+    unfedEngineState = { state, receivedAt };
+    return;
+  }
+  unfedEngineState = null;
+  if (state?.offsetClock !== undefined) {
+    announceEngine();
   }
 }
 

@@ -192,3 +192,21 @@ screen kept its last patched clock for good. Now (`timerEngine.ts`):
 - Tests: `__tests__/timerEngine.test.ts` (3, a fake engine that throws) and
   `__tests__/socketEngine.test.ts` (3, the `engine` flags sent). Removing the
   try or the `false` packet fails one test each.
+
+### Found by that report: a cold load missed the first packet (2026-12-01)
+
+The first production run after deploying `e854c1b45` failed again, and the new
+report showed why: the first `runtime-data` arrived at +0.9 s, before the wasm
+had loaded, so `applyEngineState` returned false; with a 60 s heartbeat the
+next packet came only when the test changed a setting, 11 s later. Locally
+the wasm loads first, which is why only a cold production cache failed (also
+the first run on 2026-11-30). A real screen opened on a paused room would
+have stood still for up to a minute.
+
+- `socket.ts` keeps the last `_engine` block the engine could not take, with
+  its arrival time, and feeds it once `initTimerEngine()` resolves (then
+  claims the engine as usual). `applyEngineState` takes the arrival time, so
+  the clock skew is not off by the load time.
+- Tests: `socketEngine.test.ts` +2 (fed late with the arrival time; nothing
+  when the engine never loads). Removing the late feed fails the first.
+

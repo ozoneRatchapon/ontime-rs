@@ -117,10 +117,11 @@ export async function initTimerEngine(): Promise<boolean> {
 
 /**
  * Feeds the `_engine` block of a runtime-data packet and (re)starts the local loop.
+ * `receivedAt` is when the packet arrived, for a packet fed late (see socket.ts).
  * Returns false when the block was missing or unreadable, so the caller knows the
  * server's own values are the only source.
  */
-export function applyEngineState(enginePayload: unknown): boolean {
+export function applyEngineState(enginePayload: unknown, receivedAt = Date.now()): boolean {
   if (!engine || failed) {
     return false;
   }
@@ -138,7 +139,8 @@ export function applyEngineState(enginePayload: unknown): boolean {
 
   let accepted: boolean;
   try {
-    accepted = engine.update(JSON.stringify(enginePayload), Date.now());
+    // the time the packet arrived, not now: the clock skew is measured from it
+    accepted = engine.update(JSON.stringify(enginePayload), receivedAt);
   } catch (error) {
     fail(error);
     return false;
