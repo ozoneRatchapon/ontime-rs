@@ -1,6 +1,6 @@
 # 006 — Pilot Dioxus on the pages that are ours
 
-Status: **plan, waiting for approval** (2026-11-24). Proposed by the user:
+Status: **deferred** (approved 2026-11-24, Claude verdict DEFER 2026-11-30; see below). Proposed by the user:
 https://github.com/dioxuslabs/dioxus.
 
 Claude verdict (2026-11-30): **DEFER.** The three pages work and are covered

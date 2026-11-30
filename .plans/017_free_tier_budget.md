@@ -1,6 +1,6 @@
 # 017 — Keeping a show inside the free tier (free-tier work, item 2)
 
-Status: **step 1 done and deployed (2026-11-25), Pages `264d9e7e` / `401a4f71`; step 2 (2a + 2b, redesigned with no trade-off) done locally 2026-11-30, not deployed yet.** The user's goal is to pay nothing.
+Status: **step 1 done and deployed (2026-11-25), Pages `264d9e7e` / `401a4f71`; step 2 (2a + 2b, redesigned with no trade-off) deployed 2026-11-30 (Worker `df58caed`) and measured on production; the engine-failure fallback (2026-12-01, `e854c1b45`) is committed, not deployed.** The user's goal is to pay nothing.
 
 ## The limits (Cloudflare docs, read 2026-11-25, pages dated November 2026)
 
