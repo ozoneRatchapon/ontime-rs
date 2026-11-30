@@ -90,6 +90,8 @@ export const socketConfig = {
 export const getConnectionState = () => hasConnected;
 export const getReconnectAttempts = () => reconnectAttempts;
 let hasConnected = false;
+/** Whether this socket has told the server it counts by itself (plan 017, 2b). */
+let engineAnnounced = false;
 let reconnectAttempts = 0;
 let lastContact = 0;
 let hasLoggedConnectionIssue = false;
@@ -129,6 +131,7 @@ export const connectSocket = () => {
     }
     hasConnected = true;
     reconnectAttempts = 0;
+    engineAnnounced = false;
     registerContact();
 
     sendSocket(MessageTag.ClientSet, {
@@ -241,7 +244,10 @@ export const connectSocket = () => {
           patchRuntime(payload);
           // the Rust backend attaches the inputs the local engine needs; when it is
           // absent (or the engine did not load) the values above are used as they came
-          applyEngineState((payload as { _engine?: unknown })._engine);
+          const engineState = (payload as { _engine?: { offsetClock?: unknown } })._engine;
+          if (applyEngineState(engineState) && engineState?.offsetClock !== undefined) {
+            announceEngine();
+          }
           updateDevTools(payload);
           break;
         }
@@ -527,6 +533,24 @@ export function maybeInvalidateRundownCache(revision: MaybeNumber, rundownId?: s
   if (!loadedRundownId || loadedRundownId === rundownId) {
     ontimeQueryClient.invalidateQueries({ queryKey: CURRENT_RUNDOWN_QUERY_KEY, exact: true });
   }
+}
+
+/**
+ * Tells the server, once per connection, that this screen counts the timer and
+ * the offset itself, so the room may slow its heartbeat to a safety net.
+ * Only sent once the engine has taken a packet that carries the offset
+ * (plan 017, 2b). Not part of upstream's Client type; the Rust backend reads it.
+ */
+function announceEngine() {
+  if (engineAnnounced) {
+    return;
+  }
+  engineAnnounced = true;
+  const payload = { engine: true } as unknown as Pick<
+    WsPacketToServer & { tag: MessageTag.ClientSet },
+    'payload'
+  >['payload'];
+  sendSocket(MessageTag.ClientSet, payload);
 }
 
 export function sendSocket<T extends MessageTag | ApiActionTag>(

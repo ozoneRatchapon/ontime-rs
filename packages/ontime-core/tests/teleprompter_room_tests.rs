@@ -2,6 +2,7 @@
 
 use ontime_core::api::{
     apply_socket_command, handle, next_wake_in, on_alarm, runtime_payload, ApiRequest, HttpMethod,
+    Listeners,
 };
 use ontime_core::project::Project;
 use ontime_core::rundown::{Insert, Rundown};
@@ -113,7 +114,7 @@ fn the_alarm_wakes_at_the_end_of_the_event_and_stops_playback_there() {
     prompt(&mut project, json!({ "speed": 60 }), NOW);
     prompt(&mut project, json!("play"), NOW);
     // 2 lines at 60 a minute
-    let wake = next_wake_in(&project, NOW, false).unwrap();
+    let wake = next_wake_in(&project, NOW, Listeners::None).unwrap();
     assert!((1_990..=2_010).contains(&wake), "{wake}");
 
     assert!(!on_alarm(&mut project, NOW + 1_000), "still reading");
@@ -124,7 +125,7 @@ fn the_alarm_wakes_at_the_end_of_the_event_and_stops_playback_there() {
         (Playback::Pause, Some(Stop::Event))
     );
     assert_eq!(
-        next_wake_in(&project, NOW + wake, false),
+        next_wake_in(&project, NOW + wake, Listeners::None),
         None,
         "nothing more to wake for"
     );

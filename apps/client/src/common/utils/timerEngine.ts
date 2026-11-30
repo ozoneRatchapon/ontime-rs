@@ -13,7 +13,7 @@
 
 import init, { engine_info as engineInfo, OntimeTimer } from 'ontime-timer-engine';
 
-import { patchRuntimeProperty } from '../stores/runtime';
+import { patchRuntimeProperty, runtimeStore } from '../stores/runtime';
 
 /**
  * How often the store is patched while something is running. The countdown is read
@@ -32,9 +32,19 @@ const PATCH_INTERVAL_MS = 50;
  */
 const IDLE_PATCH_INTERVAL_MS = 200;
 
+/**
+ * How often the offset is patched while it moves. Its readers show whole
+ * seconds, and they re-render on every patch, so the 50 ms of the timer would
+ * be wasted work; the server used to send it once a second.
+ */
+const OFFSET_PATCH_INTERVAL_MS = 250;
+
 let engine: OntimeTimer | null = null;
 let frame: number | null = null;
 let lastPatch = 0;
+/** The offset block last patched, so an unchanged one does not notify anyone. */
+let lastOffset = '';
+let lastOffsetPatch = 0;
 
 /**
  * Diagnostics. The failure modes here are all silent by design — the timer keeps
@@ -119,8 +129,11 @@ export function applyEngineState(enginePayload: unknown): boolean {
     console.info(`[ontime] local timer engine active (clock skew ${Math.round(engine.skew())}ms)`);
   }
 
-  // patch once immediately so a state change lands without waiting for a frame
+  // patch once immediately so a state change lands without waiting for a frame;
+  // the packet has just set the offset, so the next one is compared afresh
   lastPatch = 0;
+  lastOffset = '';
+  lastOffsetPatch = 0;
   schedule();
   return true;
 }
@@ -155,12 +168,32 @@ function tick() {
 
     patchRuntimeProperty('clock', engine.clock(now));
 
+    // the day moves on at midnight with no packet to say so; a plain compare, so
+    // the rundown block is replaced only on the frame the day changes
+    const currentDay = engine.current_day(now);
+    const { rundown } = runtimeStore.getState();
+    if (currentDay !== undefined && currentDay !== rundown.currentDay) {
+      patchRuntimeProperty('rundown', { ...rundown, currentDay });
+    }
+
     // there is no timer to advance while nothing is running; the server's last
     // packet already holds the correct idle state
     if (running) {
       const timer = engine.tick(now);
       if (timer) {
         patchRuntimeProperty('timer', JSON.parse(timer));
+      }
+    }
+
+    // the offset keeps moving through overtime and through a pause, computed by
+    // the same function the server uses (plan 017, 2a); empty from a server that
+    // predates it, or when nothing can move, and then the packet's figures stand
+    if (now - lastOffsetPatch >= OFFSET_PATCH_INTERVAL_MS) {
+      const offset = engine.offset(now);
+      if (offset && offset !== lastOffset) {
+        lastOffset = offset;
+        lastOffsetPatch = now;
+        patchRuntimeProperty('offset', JSON.parse(offset));
       }
     }
   }

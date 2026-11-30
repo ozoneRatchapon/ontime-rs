@@ -53,6 +53,10 @@ struct ClientInfo {
     /// at connect, like `privileged`.
     #[serde(default = "anyone")]
     actor: Actor,
+    /// The client said it counts the timer and the offset itself (plan 017,
+    /// 2b). Until every operator socket says so, the room keeps its heartbeat.
+    #[serde(default)]
+    engine: bool,
 }
 
 fn anyone() -> Actor {
@@ -238,11 +242,16 @@ impl DurableObject for OntimeProject {
                         if let Some(client_type) = patch.get("type").and_then(Value::as_str) {
                             info.client_type = client_type.to_string();
                         }
+                        if let Some(engine) = patch.get("engine").and_then(Value::as_bool) {
+                            info.engine = engine;
+                        }
                     }
                     _ => {}
                 }
                 let _ = ws.serialize_attachment(&info);
                 self.broadcast_client_list(None);
+                // a screen that now counts by itself may let the heartbeat slow
+                self.sync_alarm().await?;
             }
             return Ok(());
         }
@@ -518,8 +527,16 @@ impl OntimeProject {
         // with no sockets attached there is nobody to broadcast to, so a room
         // whose timer was left running stops costing anything
         // the audience counts by itself and never needs the heartbeat
-        let has_clients = !self.operator_sockets().is_empty();
-        api::next_wake_in(&self.project, now_ms(), has_clients)
+        let sockets = self.operator_sockets();
+        let all_count = sockets.iter().all(|socket| {
+            socket
+                .deserialize_attachment::<ClientInfo>()
+                .ok()
+                .flatten()
+                .is_some_and(|info| info.engine)
+        });
+        let listeners = api::Listeners::of(!sockets.is_empty(), all_count);
+        api::next_wake_in(&self.project, now_ms(), listeners)
             .map(|ms| Duration::from_millis(ms as u64))
     }
 
@@ -779,6 +796,8 @@ impl OntimeProject {
             path: String::new(),
             privileged,
             actor,
+            // counted for until the client says otherwise
+            engine: false,
         };
         let _ = pair.server.serialize_attachment(&info);
 

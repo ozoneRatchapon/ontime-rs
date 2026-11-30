@@ -1,6 +1,6 @@
 # 017 — Keeping a show inside the free tier (free-tier work, item 2)
 
-Status: **step 1 done and deployed (2026-11-25), Pages `264d9e7e` / `401a4f71`; step 2 waits for the user.** The user's goal is to pay nothing.
+Status: **step 1 done and deployed (2026-11-25), Pages `264d9e7e` / `401a4f71`; step 2 (2a + 2b, redesigned with no trade-off) done locally 2026-11-30, not deployed yet.** The user's goal is to pay nothing.
 
 ## The limits (Cloudflare docs, read 2026-11-25, pages dated November 2026)
 
@@ -78,3 +78,67 @@ expected end times come only from the server**, once a second. A slower
 heartbeat would make those figures on the editor step every few seconds. The
 choice is the user's, and only worth making if more than two rooms run for a
 full day.
+
+### Step 2, redesigned (2026-11-30): no trade-off
+
+The user asked to keep working through the plans. The trade-off above goes
+away if the browser computes the offset itself, the way it already computes
+the timer:
+
+- Between packets, the offset is a function of only two things: the timer's
+  `current` (overtime) and, while paused, how long the pause has lasted.
+  Everything else (when the event started, its planned slot, added time, the
+  run's start) changes only with a command, and every command sends a packet.
+- The expected times (`expectedFlagStart`, `expectedGroupEnd`,
+  `expectedRundownEnd`) are `expected_start` of a fixed target plus that
+  offset.
+
+**2a. The engine carries the offset.** A new `ontime-core` module
+`offset_clock.rs` holds the fixed parts (`OffsetClock`) and computes the
+whole `offset` block for any `now`. `snapshot` builds it, sends it in
+`_engine.offsetClock`, and computes its own `offset` block **with the same
+function**, so the server and the browser cannot disagree. The wasm engine
+exposes `offset(now)`; `timerEngine.ts` patches `offset` while a run is under
+way. Old servers send no `offsetClock`, and the client then keeps the
+server's figures, as today. Ships on its own; no change in cost.
+
+**2b. A slow heartbeat while every operator screen has the engine.** The
+client sends `client-set { engine: true }` once 2a is active. While every
+operator socket says so, and no aux timer runs, the room wakes only at event
+ends and every 60 s as a safety net. Anything else (Companion, a script, an
+old bundle) brings back `heartbeat_ms`. Aux timers keep the 1 s heartbeat,
+because the engine does not count them.
+
+Expected effect for one room playing 8 hours: ~28,800 heartbeat requests →
+~480.
+
+### Result (2026-11-30, local; production not measured yet)
+
+- `offset_clock.rs`; `snapshot` builds its `offset` block with it.
+  `runtime_offset_tests::the_engine_offset_between_packets_matches_the_server`
+  checks the engine against the server over all 58 upstream cases, two
+  timezones and gaps up to 13 hours (across midnight); breaking the pause or
+  the day count makes it fail.
+- `api::Listeners` (`None` / `Engine` / `Ticks`) replaces `has_clients`;
+  `ENGINE_HEARTBEAT_MS` = 60 s. Roll's countdown to the next event and aux
+  timers keep the configured beat (the browser counts neither). The native
+  server always passes `Ticks`: a LAN wake costs nothing.
+- The client sends `client-set { engine: true }` once per connection, after
+  its engine takes a packet with `offsetClock`. The OBS pages send it on
+  connect (they count by themselves).
+- Tests: `tests/heartbeat_tests.rs` (6); e2e `engine.mjs` (the wasm offset
+  against a later server packet, 2 ms apart locally) and `heartbeat.mjs`
+  (1 s → 0 packets once the screen says so, back at once for a second screen,
+  quiet again when it leaves, quiet while paused); browser `offset_engine.mjs`
+  (the editor's over/under moves 5 s in 5 s with no packet; the real editor
+  keeps a 1 s-heartbeat room quiet). Full e2e and browser suites pass.
+- Also fixed: browser `custom_view.mjs` read the panel before its list had
+  loaded ("the panel lists the demo" failed 3 of 3 locally).
+- `rundown.currentDay` moves on at midnight without a packet:
+  `OffsetClock::current_day` feeds both the server's packet and the wasm
+  `current_day()`, and the client patches `rundown` only on the frame the day
+  changes. `the_engine_offset_between_packets_matches_the_server` now also
+  compares the day, and asserts some gap crosses midnight.
+- Also fixed: `announceEngine` failed `tsc -p tsconfig.app.json` (payload
+  type); the earlier "tsc clean" had checked the root config, which skips it.
+- After deploy: measure on production as in step 1.

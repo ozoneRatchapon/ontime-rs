@@ -9,9 +9,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 pub use crate::command::Command;
-use crate::offset::{
-    expected_start, find_day_offset, runtime_offset, ExpectedStartInputs, OffsetInputs, OffsetMode,
-};
+use crate::offset::{find_day_offset, OffsetMode};
+use crate::offset_clock::{ExpectedTarget, OffsetClock, RunDay, RunOffset};
 use crate::roll::{is_now, normalise_roll_start};
 pub use crate::roll::{load_roll, RollTarget};
 use crate::rundown::{Rundown, MS_PER_DAY};
@@ -773,12 +772,6 @@ impl Runtime {
             .selected_id
             .as_ref()
             .and_then(|id| timed.iter().position(|e| e == id));
-        // the day the run is on now: the day it began, plus each midnight since
-        let current_day = self
-            .actual_start
-            .zip(self.start_day_offset)
-            .map(|(began, day)| day + days_between(began, now, tz_offset));
-
         let event_now = self.selected_id.as_ref().and_then(|id| rundown.get(id));
         let event_next = selected_index
             .and_then(|i| events.get(i + 1))
@@ -800,8 +793,59 @@ impl Runtime {
         // not wrapped: a rundown running past midnight ends on a later day
         let planned_end = planned_start.map(|start| start + rundown.total_duration());
 
-        // How far the run is from the plan. Positive means behind.
-        let (absolute, relative) = match (
+        let ahead = self.look_ahead(rundown);
+        let offset_clock = self.offset_clock(rundown, &ahead, event_now, planned_start, tz_offset);
+
+        json!({
+            "clock": time_of_day(now, tz_offset),
+            "timer": inputs.timer_state(now, tz_offset),
+            // Not part of the client's RuntimeStore. Carries the inputs the browser
+            // needs to keep counting between packets, so the server does not have to
+            // tick once a second. `serverNow` lets the client correct for clock skew.
+            // `offsetClock` lets it move the offset the same way (plan 017, 2a).
+            "_engine": {
+                "serverNow": now,
+                "tzOffset": tz_offset,
+                "inputs": inputs,
+                "offsetClock": offset_clock,
+            },
+            "rundown": {
+                "selectedEventIndex": selected_timed_index,
+                "numEvents": timed.len(),
+                "plannedStart": planned_start,
+                "plannedEnd": planned_end,
+                "actualStart": self.actual_start.map(|t| time_of_day(t, tz_offset)),
+                "actualGroupStart": Value::Null,
+                // the same function the browser runs between packets, so it
+                // moves on at midnight without waiting for one
+                "currentDay": offset_clock.current_day(now),
+            },
+            // the very function the browser runs between packets
+            "offset": offset_clock.block(&inputs, now),
+            "eventNow": event_now,
+            "eventNext": event_next,
+            "eventFlag": ahead.flag.as_ref().and_then(|t| rundown.get(&t.id)),
+            "groupNow": event_now
+                .and_then(|e| e.get("parent"))
+                .and_then(Value::as_str)
+                .and_then(|parent| rundown.get(parent)),
+        })
+    }
+
+    /// The fixed parts of how far the run is from the plan (positive means
+    /// behind), and of when the events ahead are now expected to run.
+    fn offset_clock(
+        &self,
+        rundown: &Rundown,
+        ahead: &LookAhead,
+        event_now: Option<&Value>,
+        planned_start: Option<i64>,
+        tz_offset: i64,
+    ) -> OffsetClock {
+        // measured in epoch, so a pause spanning midnight still counts correctly
+        // — the original computes this in time-of-day and notes the midnight case
+        // as broken
+        let run = match (
             event_now,
             self.started_at,
             self.actual_start,
@@ -814,116 +858,69 @@ impl Runtime {
                 Some(actual_start),
                 Some(start_day_offset),
                 Some(planned),
-            ) => {
-                // measured in epoch, so a pause spanning midnight still counts
-                // correctly — the original computes this in time-of-day and
-                // notes the midnight case as broken
-                // earlier pauses are in the total; a pause still running adds to it
-                let paused_for = self.paused_total
-                    + match (self.playback, self.paused_at) {
-                        (Playback::Pause, Some(paused_at)) => now - paused_at,
-                        _ => 0,
-                    };
-
-                let offset_inputs = OffsetInputs {
-                    started_at: time_of_day(started, tz_offset),
-                    start_day_offset,
-                    started_day: start_day_offset + days_between(actual_start, started, tz_offset),
-                    event_time_start: field(event, "timeStart").unwrap_or(0),
-                    event_day_offset: field(event, "dayOffset").unwrap_or(0),
-                    current: inputs.current(now).unwrap_or(0),
-                    added_time: self.added_time,
-                    paused_for,
-                    count_to_end: event
-                        .get("countToEnd")
-                        .and_then(Value::as_bool)
-                        .unwrap_or(false),
-                    planned_start: planned,
-                    actual_start: time_of_day(actual_start, tz_offset),
-                };
-                runtime_offset(&offset_inputs)
-            }
-            _ => (0, 0),
+            ) => Some(RunOffset {
+                started_at: time_of_day(started, tz_offset),
+                start_day_offset,
+                started_day: start_day_offset + days_between(actual_start, started, tz_offset),
+                event_time_start: field(event, "timeStart").unwrap_or(0),
+                event_day_offset: field(event, "dayOffset").unwrap_or(0),
+                added_time: self.added_time,
+                paused_total: self.paused_total,
+                paused_at: self.paused_at,
+                count_to_end: event
+                    .get("countToEnd")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                planned_start: planned,
+                actual_start: time_of_day(actual_start, tz_offset),
+            }),
+            _ => None,
         };
 
-        // when the events ahead are now expected to run, given how far the run has
-        // slipped and how much idle time is left to absorb it. Only while a run is
-        // under way: armed or stopped, nothing is expected yet (upstream
-        // getExpectedTimes). Not wrapped, like plannedEnd, so a time after
-        // midnight stays after the clock it is compared with.
-        let ahead = self.look_ahead(rundown);
-        // and a roll still waiting for the show's first event has no run yet
+        // Only while a run is under way: armed or stopped, nothing is expected
+        // yet (upstream getExpectedTimes), and a roll still waiting for the
+        // show's first event has no run yet. Not wrapped, like plannedEnd, so a
+        // time after midnight stays after the clock it is compared with.
         let active = matches!(
             self.playback,
             Playback::Play | Playback::Pause | Playback::Roll
         ) && self.actual_start.is_some();
-        let expected_at = |target: Option<&LookAheadTarget>, add_duration: bool| -> Option<i64> {
-            let target = target.filter(|_| active)?;
-            let event = rundown.get(&target.id)?;
-            let start = expected_start(&ExpectedStartInputs {
-                time_start: field(event, "timeStart")?,
-                day_offset: field(event, "dayOffset").unwrap_or(0),
-                delay: field(event, "delay").unwrap_or(0),
-                current_day: current_day.unwrap_or(0),
-                total_gap: target.accumulated_gap,
-                is_linked_to_loaded: target.is_linked_to_loaded,
-                offset: match self.offset_mode {
-                    OffsetMode::Absolute => absolute,
-                    OffsetMode::Relative => relative,
-                },
-                mode: self.offset_mode,
-                actual_start: self.actual_start.map(|t| time_of_day(t, tz_offset)),
-                planned_start,
-            });
-            let span = match add_duration {
-                true => field(event, "duration").unwrap_or(0),
-                false => 0,
+        let target =
+            |target: Option<&LookAheadTarget>, add_duration: bool| -> Option<ExpectedTarget> {
+                let target = target.filter(|_| active)?;
+                let event = rundown.get(&target.id)?;
+                Some(ExpectedTarget {
+                    time_start: field(event, "timeStart")?,
+                    day_offset: field(event, "dayOffset").unwrap_or(0),
+                    delay: field(event, "delay").unwrap_or(0),
+                    total_gap: target.accumulated_gap,
+                    is_linked_to_loaded: target.is_linked_to_loaded,
+                    actual_start: self.actual_start.map(|t| time_of_day(t, tz_offset)),
+                    planned_start,
+                    span: match add_duration {
+                        true => field(event, "duration").unwrap_or(0),
+                        false => 0,
+                    },
+                })
             };
-            Some(start + span)
-        };
 
-        // a flag marks a point someone is waiting on, so it is the start that matters
-        let expected_flag_start = expected_at(ahead.flag.as_ref(), false);
-        // for the ends, it is the last event's start plus how long it runs
-        let expected_group_end = expected_at(ahead.group_end.as_ref(), true);
-        let expected_rundown_end = expected_at(ahead.rundown_end.as_ref(), true);
-
-        json!({
-            "clock": time_of_day(now, tz_offset),
-            "timer": inputs.timer_state(now, tz_offset),
-            // Not part of the client's RuntimeStore. Carries the inputs the browser
-            // needs to keep counting between packets, so the server does not have to
-            // tick once a second. `serverNow` lets the client correct for clock skew.
-            "_engine": {
-                "serverNow": now,
-                "tzOffset": tz_offset,
-                "inputs": inputs,
-            },
-            "rundown": {
-                "selectedEventIndex": selected_timed_index,
-                "numEvents": timed.len(),
-                "plannedStart": planned_start,
-                "plannedEnd": planned_end,
-                "actualStart": self.actual_start.map(|t| time_of_day(t, tz_offset)),
-                "actualGroupStart": Value::Null,
-                "currentDay": current_day,
-            },
-            "offset": {
-                "absolute": absolute,
-                "relative": relative,
-                "mode": self.offset_mode,
-                "expectedFlagStart": expected_flag_start,
-                "expectedGroupEnd": expected_group_end,
-                "expectedRundownEnd": expected_rundown_end,
-            },
-            "eventNow": event_now,
-            "eventNext": event_next,
-            "eventFlag": ahead.flag.as_ref().and_then(|t| rundown.get(&t.id)),
-            "groupNow": event_now
-                .and_then(|e| e.get("parent"))
-                .and_then(Value::as_str)
-                .and_then(|parent| rundown.get(parent)),
-        })
+        OffsetClock {
+            run,
+            day: self
+                .actual_start
+                .zip(self.start_day_offset)
+                .map(|(began, start_day_offset)| RunDay {
+                    began,
+                    start_day_offset,
+                }),
+            tz_offset,
+            mode: self.offset_mode,
+            // a flag marks a point someone is waiting on, so it is the start that matters
+            flag_start: target(ahead.flag.as_ref(), false),
+            // for the ends, it is the last event's start plus how long it runs
+            group_end: target(ahead.group_end.as_ref(), true),
+            rundown_end: target(ahead.rundown_end.as_ref(), true),
+        }
     }
 }
 
@@ -958,7 +955,7 @@ fn align_to_second(epoch_ms: i64) -> i64 {
 }
 
 /// How many local midnights lie between two instants (upstream daysSinceStart).
-fn days_between(from: i64, to: i64, tz_offset: i64) -> i64 {
+pub(crate) fn days_between(from: i64, to: i64, tz_offset: i64) -> i64 {
     (to + tz_offset).div_euclid(MS_PER_DAY) - (from + tz_offset).div_euclid(MS_PER_DAY)
 }
 

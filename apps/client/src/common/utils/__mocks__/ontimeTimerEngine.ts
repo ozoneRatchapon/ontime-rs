@@ -19,8 +19,14 @@ export class OntimeTimer {
   clock(): number {
     return 0;
   }
+  current_day(): number | undefined {
+    return undefined;
+  }
   is_running(): boolean {
     return false;
+  }
+  offset(): string {
+    return '';
   }
   skew(): number {
     return 0;

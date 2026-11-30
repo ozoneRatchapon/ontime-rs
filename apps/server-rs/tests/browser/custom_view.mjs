@@ -81,13 +81,22 @@ try {
     const editor = await browser.newPage();
     await editor.goto(`${app}/editor?room=${room}&token=${token}&settings=settings__custom-views`);
     await editor.getByText('Custom views', { exact: true }).first().waitFor({ timeout: 20000 });
-    check('the panel lists the demo', await editor.getByRole('cell', { name: 'demo', exact: true }).isVisible());
+    // the panel shows "No custom views yet" until its list has loaded, so wait
+    const demoListed = await editor
+      .getByRole('cell', { name: 'demo', exact: true })
+      .waitFor({ timeout: 10000 })
+      .then(() => true)
+      .catch(() => false);
+    check('the panel lists the demo', demoListed);
     await editor.getByRole('button', { name: 'New' }).click();
-    await editor.locator('input[type=file]').last().setInputFiles({
-      name: 'index.html',
-      mimeType: 'text/html',
-      buffer: Buffer.from('<!doctype html><html><head></head><body>Stage</body></html>'),
-    });
+    await editor
+      .locator('input[type=file]')
+      .last()
+      .setInputFiles({
+        name: 'index.html',
+        mimeType: 'text/html',
+        buffer: Buffer.from('<!doctype html><html><head></head><body>Stage</body></html>'),
+      });
     await editor.getByPlaceholder('my-view').fill('stage');
     await editor.getByRole('button', { name: 'Upload view' }).click();
     const row = editor.getByRole('cell', { name: 'stage', exact: true });
@@ -96,10 +105,18 @@ try {
       .then(() => true)
       .catch(() => false);
     check('a page uploaded from the panel is listed', listed);
-    const address = await editor.getByText(`/r/${room}/external/stage/`).first().textContent().catch(() => '');
+    const address = await editor
+      .getByText(`/r/${room}/external/stage/`)
+      .first()
+      .textContent()
+      .catch(() => '');
     check('with its address on the Worker, token and all', address.includes(`token=${token}`), address);
     const stored = await call('GET', '/data/custom-views');
-    check('and kept by the room', stored.views.some((v) => v.slug === 'stage'), JSON.stringify(stored));
+    check(
+      'and kept by the room',
+      stored.views.some((v) => v.slug === 'stage'),
+      JSON.stringify(stored),
+    );
   }
 } finally {
   await browser.close();

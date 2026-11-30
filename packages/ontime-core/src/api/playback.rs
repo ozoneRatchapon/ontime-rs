@@ -5,6 +5,35 @@ use serde_json::{json, Value};
 use crate::project::Project;
 use crate::teleprompter::room as prompter;
 
+/// The heartbeat while every listener counts by itself (plan 017, 2b): only a
+/// safety net, for a packet lost on the way or a midnight passing.
+pub const ENGINE_HEARTBEAT_MS: i64 = 60_000;
+
+/// Who is connected to hear a room's `runtime-data`, which decides how often it
+/// has to be sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Listeners {
+    /// Nobody: a heartbeat would be heard by no one.
+    None,
+    /// Only clients that said they count the timer and the offset themselves.
+    Engine,
+    /// At least one client that needs the server to count for it (Companion, a
+    /// script, an old bundle).
+    Ticks,
+}
+
+impl Listeners {
+    /// From whether anyone is connected and whether every one of them counts by
+    /// itself. A host that cannot tell passes `false`, which is always safe.
+    pub fn of(connected: bool, all_count: bool) -> Self {
+        match (connected, all_count) {
+            (false, _) => Listeners::None,
+            (true, true) => Listeners::Engine,
+            (true, false) => Listeners::Ticks,
+        }
+    }
+}
+
 /// How long until the host next has to do something, in milliseconds.
 ///
 /// `None` means nothing is moving and the host may sleep indefinitely — on the
@@ -12,30 +41,44 @@ use crate::teleprompter::room as prompter;
 /// a request a second, and on a native server it is the difference between an
 /// idle process being quiet and being busy.
 ///
-/// `has_clients` says whether anyone is connected to hear a broadcast. With
-/// nobody there the heartbeat is pointless, and a room whose timer was left
-/// running would otherwise wake for ever at somebody's expense. The end-of-event
-/// wake is kept regardless, because that one advances the rundown and there is
-/// one of it per event rather than one a second.
+/// `listeners` says who is connected to hear a broadcast. With nobody there the
+/// heartbeat is pointless, and a room whose timer was left running would
+/// otherwise wake for ever at somebody's expense. With only clients that count
+/// by themselves it is a once-a-minute safety net. The end-of-event wake is kept
+/// regardless, because that one advances the rundown and there is one of it per
+/// event rather than one a second.
 ///
 /// This lives here rather than in either host because it is policy, not
 /// transport: the two answering it differently is exactly how they would drift.
-pub fn next_wake_in(project: &Project, now: i64, has_clients: bool) -> Option<i64> {
+pub fn next_wake_in(project: &Project, now: i64, listeners: Listeners) -> Option<i64> {
     // the teleprompter wakes once, when playback reaches its end, never per tick
     let prompter = prompter::wake_in(project, now).map(|ms| ms.max(50));
-    match (timer_wake_in(project, now, has_clients), prompter) {
+    match (timer_wake_in(project, now, listeners), prompter) {
         (Some(timer), Some(prompter)) => Some(timer.min(prompter)),
         (timer, prompter) => timer.or(prompter),
     }
 }
 
-fn timer_wake_in(project: &Project, now: i64, has_clients: bool) -> Option<i64> {
+/// The heartbeat for these listeners, 0 for none at all.
+fn heartbeat_for(project: &Project, listeners: Listeners) -> i64 {
+    let configured = project.heartbeat_ms.max(0);
+    // the browser counts neither aux timers nor the roll countdown to the next
+    // event, so those keep the configured beat whoever is listening
+    let only_server_counts =
+        project.aux_timers.any_running() || project.runtime.secondary_target.is_some();
+    match listeners {
+        Listeners::None => 0,
+        Listeners::Ticks => configured,
+        Listeners::Engine if only_server_counts => configured,
+        // 0 turns the safety net off, and stays off
+        Listeners::Engine if configured == 0 => 0,
+        Listeners::Engine => configured.max(ENGINE_HEARTBEAT_MS),
+    }
+}
+
+fn timer_wake_in(project: &Project, now: i64, listeners: Listeners) -> Option<i64> {
     let runtime = &project.runtime;
-    let heartbeat = if has_clients {
-        project.heartbeat_ms.max(0)
-    } else {
-        0
-    };
+    let heartbeat = heartbeat_for(project, listeners);
 
     if !runtime.is_running() {
         // A paused show is still losing time against the schedule and the

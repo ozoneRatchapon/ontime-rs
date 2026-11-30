@@ -205,3 +205,85 @@ fn snapshot_offsets_match_upstream() {
         failures.join("\n")
     );
 }
+
+/// Plan 017, 2a: between packets the browser computes the `offset` block from
+/// `_engine.offsetClock`. At any later moment it must read exactly what the
+/// server would send then, over every upstream case, in two timezones, and
+/// across local midnight (the longest gap is 13 hours). `rundown.currentDay`
+/// too, which the browser moves on at midnight without a packet.
+#[test]
+fn the_engine_offset_between_packets_matches_the_server() {
+    use ontime_core::offset_clock::OffsetClock;
+    use ontime_core::runtime::TimerInputs;
+
+    let gaps = [0, 1, 999, 1_000, 61_000, 15 * 60_000, 13 * 3_600_000];
+    let mut failures = Vec::new();
+    let mut moving = 0;
+    let mut day_moved = 0;
+
+    for tz_offset in [0, 7 * 3_600_000] {
+        let fixture: Fixture =
+            serde_json::from_str(include_str!("fixtures/runtime_offset.json")).unwrap();
+        for case in fixture.cases {
+            let mut rundown = case.rundown;
+            rundown.recompute();
+            let mut runtime = Runtime::default();
+            let mut now = case.epoch;
+            for step in case.steps {
+                now = case.epoch + step.at;
+                runtime.on_tick(&rundown, now, tz_offset);
+                if let Some(command) = command(step.action) {
+                    runtime.apply(command, &rundown, now, tz_offset);
+                }
+                runtime.on_tick(&rundown, now, tz_offset);
+            }
+            // what the browser receives, through JSON as it would be
+            let packet = runtime.snapshot(&rundown, now, tz_offset);
+            let clock: OffsetClock =
+                serde_json::from_value(packet["_engine"]["offsetClock"].clone()).unwrap();
+            let timer: TimerInputs =
+                serde_json::from_value(packet["_engine"]["inputs"].clone()).unwrap();
+            if clock.moves(&timer) {
+                moving += 1;
+            }
+            for gap in gaps {
+                let later = now + gap;
+                let engine = clock.block(&timer, later);
+                let later_packet = runtime.snapshot(&rundown, later, tz_offset);
+                let server = &later_packet["offset"];
+                if engine != *server {
+                    failures.push(format!(
+                        "{} (tz {tz_offset}, +{gap} ms): engine {engine}, server {server}",
+                        case.name
+                    ));
+                }
+                let engine_day = clock.current_day(later);
+                let server_day = later_packet["rundown"]["currentDay"].as_i64();
+                if engine_day != server_day {
+                    failures.push(format!(
+                        "{} (tz {tz_offset}, +{gap} ms): engine day {engine_day:?}, server day {server_day:?}",
+                        case.name
+                    ));
+                }
+                if engine_day != clock.current_day(now) {
+                    day_moved += 1;
+                }
+            }
+        }
+    }
+
+    assert!(
+        moving > 10,
+        "only {moving} cases leave a run under way; the test is not looking at much"
+    );
+    assert!(
+        day_moved > 0,
+        "no gap crosses midnight, so the day moving on is never checked"
+    );
+    assert!(
+        failures.is_empty(),
+        "{} differences:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}

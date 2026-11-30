@@ -11,8 +11,12 @@ declare module 'ontime-timer-engine' {
     free(): void;
     /** Milliseconds since local midnight, for the wall clock display */
     clock(client_now: number): number;
+    /** rundown.currentDay for this frame; undefined before a run has begun */
+    current_day(client_now: number): number | undefined;
     /** Whether the timer is advancing */
     is_running(): boolean;
+    /** The offset block for this frame as JSON; empty when it cannot change before the next packet */
+    offset(client_now: number): string;
     /** How far the browser clock is from the server's, in milliseconds */
     skew(): number;
     /** The TimerState for this frame as JSON; empty before the first packet */

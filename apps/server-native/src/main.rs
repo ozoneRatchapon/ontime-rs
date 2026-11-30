@@ -212,9 +212,10 @@ async fn tick_rooms(state: Arc<AppState>) {
 
         for (name, room) in rooms.iter_mut() {
             // nobody subscribed means nobody to broadcast to, so a room left
-            // running stops costing anything
-            let has_clients = room.outbound.receiver_count() > 0;
-            let Some(delay) = api::next_wake_in(&room.project, now, has_clients) else {
+            // running stops costing anything. A LAN server costs nothing per
+            // wake, so it keeps the full heartbeat for everyone.
+            let listeners = api::Listeners::of(room.outbound.receiver_count() > 0, false);
+            let Some(delay) = api::next_wake_in(&room.project, now, listeners) else {
                 next_wake.remove(name);
                 continue;
             };
@@ -233,7 +234,7 @@ async fn tick_rooms(state: Arc<AppState>) {
             if changed {
                 // the wake the state change implies may be sooner than the one
                 // just scheduled
-                if let Some(next) = api::next_wake_in(&room.project, now, has_clients) {
+                if let Some(next) = api::next_wake_in(&room.project, now, listeners) {
                     *due = (*due).min(now + next);
                 }
                 to_save.push((name.clone(), room.project.clone()));

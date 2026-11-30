@@ -73,6 +73,7 @@ suites=(
   "ws.mjs:node"       # websocket handshake and refetch broadcast
   "timer.mjs:node"    # playback over the websocket
   "engine.mjs:node"   # browser wasm engine agrees with the server
+  "heartbeat.mjs:node" # the heartbeat slows while every screen counts by itself (plan 017)
   "rooms.mjs:node"    # project isolation
   "auth.mjs:node"     # per-room password
   "operator.mjs:node" # aux timers, message overlay, report, client list

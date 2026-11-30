@@ -147,6 +147,36 @@ console.log('== local engine advances between server packets ==');
   check('clock advances too', engine.clock(t + 1000) - engine.clock(t) === 1000);
 }
 
+// --- the offset moves between packets too (plan 017, 2a) ----------
+console.log('== the offset moves between packets as the server computes it ==');
+{
+  ws.send(JSON.stringify({ tag: 'pause', payload: undefined }));
+  const paused = await until((p) => p.timer.playback === 'pause', 'the pause to apply');
+  check('carries offsetClock', Boolean(paused.payload._engine?.offsetClock));
+  const mirror = new wasm.OntimeTimer();
+  mirror.update(JSON.stringify(paused.payload._engine), paused.at);
+  check('same offset at the same instant', mirror.offset(paused.at) === JSON.stringify(paused.payload.offset));
+  // a heartbeat while still paused: the pause has added to the offset since
+  const count = packets.length;
+  const later = await until(
+    (p) => p.timer.playback === 'pause' && packets.findIndex((x) => x.payload === p) >= count,
+    'a heartbeat while paused',
+  );
+  const local = JSON.parse(mirror.offset(later.at) || 'null');
+  const server = later.payload.offset;
+  check('the pause added to the offset', server.absolute > paused.payload.offset.absolute);
+  // seeded from the first packet, so a gap is only the network's jitter
+  const gap = Math.abs((local?.absolute ?? 0) - server.absolute);
+  check(`the engine's offset follows (gap ${gap}ms)`, local !== null && gap <= 50, JSON.stringify({ local, server }));
+  check('the mode matches', local?.mode === server.mode);
+  ws.send(JSON.stringify({ tag: 'start', payload: undefined }));
+  const resumeFrom = packets.length;
+  await until(
+    (p) => p.timer.playback === 'play' && packets.findIndex((x) => x.payload === p) >= resumeFrom,
+    'playback to resume',
+  );
+}
+
 // --- cost model: how chatty is the server now? --------------------
 console.log('== server packet rate matches the configured heartbeat ==');
 const heartbeatMs = (await api('GET', '/data/settings')).heartbeatMs;

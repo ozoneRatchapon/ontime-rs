@@ -5,6 +5,7 @@
 //! animation frame, running the same `ontime-core` code the server runs — so the
 //! two cannot drift apart the way a reimplementation in TypeScript would.
 
+use ontime_core::offset_clock::OffsetClock;
 use ontime_core::runtime::{Playback, TimerInputs};
 use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
@@ -40,6 +41,9 @@ fn blend_skew(current: Option<i64>, sample: i64) -> i64 {
 #[wasm_bindgen]
 pub struct OntimeTimer {
     inputs: Option<TimerInputs>,
+    /// The fixed parts of the offset (plan 017, 2a). `None` from a server that
+    /// predates it, whose own figures then stay on screen.
+    offset_clock: Option<OffsetClock>,
     tz_offset: i64,
     /// `serverNow - clientNow`, estimated across packets rather than taken from
     /// the last one. Applied to every subsequent frame so a client whose system
@@ -61,6 +65,7 @@ impl OntimeTimer {
     pub fn new() -> Self {
         Self {
             inputs: None,
+            offset_clock: None,
             tz_offset: 0,
             skew: 0,
             has_skew: false,
@@ -88,6 +93,9 @@ impl OntimeTimer {
         self.skew = blend_skew(self.has_skew.then_some(self.skew), sample);
         self.has_skew = true;
         self.tz_offset = engine.get("tzOffset").and_then(Value::as_i64).unwrap_or(0);
+        self.offset_clock = engine
+            .get("offsetClock")
+            .and_then(|clock| serde_json::from_value(clock.clone()).ok());
         self.inputs = Some(inputs);
         true
     }
@@ -101,6 +109,28 @@ impl OntimeTimer {
         inputs
             .timer_state(self.now(client_now), self.tz_offset)
             .to_string()
+    }
+
+    /// The `offset` block for this frame, as JSON. Empty string when it cannot
+    /// change before the next packet, so the caller keeps what it has.
+    pub fn offset(&self, client_now: f64) -> String {
+        let (Some(inputs), Some(clock)) = (&self.inputs, &self.offset_clock) else {
+            return String::new();
+        };
+        if !clock.moves(inputs) {
+            return String::new();
+        }
+        clock.block(inputs, self.now(client_now)).to_string()
+    }
+
+    /// `rundown.currentDay` for this frame, so it moves on at midnight without
+    /// waiting for a packet. `undefined` before a run has begun, or from a server
+    /// that predates the offset clock; the packet's value stands then.
+    pub fn current_day(&self, client_now: f64) -> Option<f64> {
+        self.offset_clock
+            .as_ref()?
+            .current_day(self.now(client_now))
+            .map(|day| day as f64)
     }
 
     /// Milliseconds since local midnight, for the wall clock display.

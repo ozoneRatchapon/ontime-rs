@@ -172,6 +172,8 @@
         socket.onopen = () => {
           retry = 1000;
           document.body.classList.remove('offline');
+          // this page counts by itself, so the room may slow its heartbeat
+          socket.send(JSON.stringify({ tag: 'client-set', payload: { engine: true } }));
         };
         socket.onmessage = (event) => {
           const { tag, payload } = JSON.parse(event.data);

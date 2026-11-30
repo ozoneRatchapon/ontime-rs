@@ -312,7 +312,7 @@ fn switching_rundown_stops_playback() {
 
 #[test]
 fn an_unwatched_room_does_not_wake_on_the_heartbeat() {
-    use ontime_core::api::next_wake_in;
+    use ontime_core::api::{next_wake_in, Listeners};
     use ontime_core::project::Project;
 
     let mut project = Project::default();
@@ -325,18 +325,18 @@ fn an_unwatched_room_does_not_wake_on_the_heartbeat() {
 
     // with someone connected, the heartbeat keeps the display current
     assert_eq!(
-        next_wake_in(&project, now, true),
+        next_wake_in(&project, now, Listeners::Ticks),
         Some(project.heartbeat_ms)
     );
 
     // with nobody connected there is nothing to broadcast to, and the default
     // event has no end action, so the room falls silent entirely
-    assert_eq!(next_wake_in(&project, now, false), None);
+    assert_eq!(next_wake_in(&project, now, Listeners::None), None);
 }
 
 #[test]
 fn an_unwatched_room_still_wakes_to_advance_the_rundown() {
-    use ontime_core::api::next_wake_in;
+    use ontime_core::api::{next_wake_in, Listeners};
     use ontime_core::project::Project;
     use serde_json::json as j;
 
@@ -356,7 +356,7 @@ fn an_unwatched_room_still_wakes_to_advance_the_rundown() {
 
     // an end action has to fire whether or not anyone is looking, but it is one
     // wake per event rather than one a second
-    let unwatched = next_wake_in(&project, at(10 * HOUR), false);
+    let unwatched = next_wake_in(&project, at(10 * HOUR), Listeners::None);
     assert!(unwatched.is_some());
     assert!(
         unwatched.unwrap() > project.heartbeat_ms,
@@ -366,7 +366,7 @@ fn an_unwatched_room_still_wakes_to_advance_the_rundown() {
 
 #[test]
 fn a_paused_or_aux_running_room_is_silent_without_a_watcher() {
-    use ontime_core::api::next_wake_in;
+    use ontime_core::api::{next_wake_in, Listeners};
     use ontime_core::project::Project;
 
     let mut project = Project::default();
@@ -378,8 +378,11 @@ fn a_paused_or_aux_running_room_is_silent_without_a_watcher() {
         .runtime
         .apply(Command::Pause, &rundown, at(10 * HOUR + MINUTE), 0);
 
-    assert!(next_wake_in(&project, at(10 * HOUR + MINUTE), true).is_some());
-    assert_eq!(next_wake_in(&project, at(10 * HOUR + MINUTE), false), None);
+    assert!(next_wake_in(&project, at(10 * HOUR + MINUTE), Listeners::Ticks).is_some());
+    assert_eq!(
+        next_wake_in(&project, at(10 * HOUR + MINUTE), Listeners::None),
+        None
+    );
 
     project.aux_timers.run(
         1,
@@ -387,8 +390,11 @@ fn a_paused_or_aux_running_room_is_silent_without_a_watcher() {
         at(10 * HOUR),
         "",
     );
-    assert!(next_wake_in(&project, at(10 * HOUR + MINUTE), true).is_some());
-    assert_eq!(next_wake_in(&project, at(10 * HOUR + MINUTE), false), None);
+    assert!(next_wake_in(&project, at(10 * HOUR + MINUTE), Listeners::Ticks).is_some());
+    assert_eq!(
+        next_wake_in(&project, at(10 * HOUR + MINUTE), Listeners::None),
+        None
+    );
 }
 
 // --- who may bring a room into existence -----------------------------------
