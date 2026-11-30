@@ -226,3 +226,17 @@ and `minimatch`:
 `xlsx`, `multer`, `proxy-addr` (`apps/server`) and `electron` and its
 builder (`apps/electron`) are upstream's; drop or bump them when an
 upstream pull touches those apps.
+
+2026-12-01 recheck: the same 8 open alerts (#243 #244 #250 #251 xlsx, #252
+esbuild, #291 uuid, #330 minimatch, #331 glob), nothing new.
+
+- `glob` 13.0.7 is now out, inside `@sentry/bundler-plugins`' `^13.0.6`, so
+  it is lifted by an override like the others (`glob@>=13.0.0 <13.0.7`);
+  client build and 537 tests pass. The alert stays open on GitHub: it scans
+  `master` (upstream's line), which this branch does not change.
+- `minimatch` 10.x (from glob 13 and electron-builder) has no fixed 10.x;
+  the fix is 11.0.1, a major. Left.
+- `uuid` 9 comes from `googleapis-common` in `apps/server` only, and the
+  advisory needs v3/v5/v6 with a `buf`, which that code does not call. Left.
+- `xlsx`: npm still ends at 0.18.5 (SheetJS publishes fixes only on its own
+  CDN). Left with `apps/server`.

@@ -21,13 +21,14 @@ overrides:
   'js-yaml@>=4.0.0 <4.3.2': ^4.3.2
   'browserslist@<4.28.7': ^4.28.7
   'baseline-browser-mapping@>=2.0.0 <2.11.0': ^2.11.0
+  'glob@>=13.0.0 <13.0.7': ^13.0.7
   'brace-expansion@>=4.0.0 <5.0.12': ^5.0.12
   # vite 7 comes only with vitest; the client builds with its own pinned vite 5
   'vite@>=7.0.0 <7.3.7': ^7.3.7
   # 2026-11-25: the alerts a rescan opened, each to the first fixed release in
   # the same major. The worker and the client bundle carry none of these; they
   # are the TS server's (upstream's, unused here), build and test tools, and
-  # electron's (no desktop app is shipped). Majors are left: glob, minimatch,
+  # electron's (no desktop app is shipped). Majors are left: minimatch,
   # uuid, esbuild 0.24, electron, xlsx (see .plans/004).
   '@babel/core@<7.29.6': ^7.29.6
   '@babel/plugin-transform-modules-systemjs@>=7.12.0 <7.29.4': ^7.29.4
