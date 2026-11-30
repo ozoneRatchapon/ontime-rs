@@ -52,8 +52,9 @@ to get the new pages.
 
 ## Not done
 
-- ~~"Load example CSS" got 501~~ fixed afterwards (2026-11-30, not deployed
-  yet): upstream's client asks for `GET /data/assets/css/example`, which no
+- ~~"Load example CSS" got 501~~ fixed afterwards (2026-11-30, commit
+  `87c6238d3`, deployed as Worker `ea80a289`; production smoke passing):
+  upstream's client asks for `GET /data/assets/css/example`, which no
   server answered, upstream's included. The Worker now serves upstream's
   example stylesheet (`css_override_example.css`, a copy of
   `apps/server/src/bundle/bundledCss.ts`; `tests/css_example_tests.rs` fails
