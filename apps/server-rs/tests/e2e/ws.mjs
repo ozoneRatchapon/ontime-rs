@@ -4,6 +4,7 @@ const base = process.argv[2] ?? 'http://127.0.0.1:8787';
 const wsUrl = base.replace(/^http/, 'ws') + '/ws';
 
 const received = [];
+const exactPing = 25565.399999976158;
 const ws = new WebSocket(wsUrl);
 
 const done = new Promise((resolve, reject) => {
@@ -11,6 +12,9 @@ const done = new Promise((resolve, reject) => {
 
   ws.addEventListener('open', async () => {
     ws.send(JSON.stringify({ tag: 'ping', payload: 1 }));
+    // a performance.now() reading that serde_json without float_roundtrip
+    // parses 1 ULP off; the client matches pongs exactly, so it would drop it
+    ws.send(JSON.stringify({ tag: 'ping', payload: exactPing }));
 
     // give the pong a moment, then mutate over REST
     await new Promise((r) => setTimeout(r, 300));
@@ -53,11 +57,13 @@ try {
 
 const init = received.find((p) => p.tag === 'client-init');
 const pong = received.find((p) => p.tag === 'pong');
+const exactPong = received.find((p) => p.tag === 'pong' && p.payload !== 1);
 const refetch = received.find((p) => p.tag === 'refetch');
 
 check('client-init on connect', Boolean(init), true);
 check('client-init carries clientId', typeof init?.payload?.clientId, 'string');
 check('ping is answered with pong', Boolean(pong), true);
+check('pong echoes the ping as the same double', exactPong?.payload, exactPing);
 check('mutation broadcasts refetch', refetch?.payload?.target, 'rundown');
 check('refetch carries a revision', typeof refetch?.payload?.revision, 'number');
 check('refetch carries a rundownId', typeof refetch?.payload?.rundownId, 'string');

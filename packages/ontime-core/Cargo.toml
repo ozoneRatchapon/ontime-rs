@@ -8,7 +8,9 @@ publish = false
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+# float_roundtrip: a ping payload (performance.now(), 17 digits) must come back
+# as the very same double, or the client discards the pong and goes silent
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
 uuid = { version = "1.15", features = ["v4", "v7", "serde", "js"] }
 blake3 = "1.5"
 chrono = { version = "0.4", features = ["serde"] }
@@ -24,6 +26,4 @@ default = ["spreadsheet"]
 spreadsheet = ["dep:calamine"]
 
 [dev-dependencies]
-# the teleprompter contract compares floats exactly, so fixtures must parse without rounding
-serde_json = { version = "1.0", features = ["float_roundtrip"] }
 tokio = { version = "1.0", features = ["full"] }
