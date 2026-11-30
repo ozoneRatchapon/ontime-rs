@@ -53,10 +53,30 @@ let lastOffsetPatch = 0;
  */
 const announced = { active: false, noPayload: false, rejected: false };
 
+/**
+ * Set once the engine has thrown. A throw inside the frame loop would otherwise
+ * end the loop with the last patched values on screen: a frozen clock that the
+ * server, told this screen counts by itself, no longer corrects. From then on
+ * the engine stays out of the way and the server's figures are shown as sent.
+ */
+let failed = false;
+let failureHandler: (() => void) | null = null;
+
+/**
+ * Registers what to do when the engine gives up — the socket uses it to tell the
+ * server this screen needs the full heartbeat again. Kept as a callback so this
+ * module does not import the socket, which imports it.
+ */
+export function onEngineFailure(handler: () => void) {
+  failureHandler = handler;
+}
+
 /** Readable from the console: `window.__ontimeTimerEngine.status()` */
 export type EngineStatus = {
   loaded: boolean;
   driving: boolean;
+  /** The engine threw and has handed the timer back to the server. */
+  failed: boolean;
   /** Browser clock minus server clock, in milliseconds. */
   skewMs: number | null;
 };
@@ -64,8 +84,9 @@ export type EngineStatus = {
 export function getEngineStatus(): EngineStatus {
   return {
     loaded: engine !== null,
-    driving: announced.active,
-    skewMs: engine ? engine.skew() : null,
+    driving: announced.active && !failed,
+    failed,
+    skewMs: engine && !failed ? engine.skew() : null,
   };
 }
 
@@ -100,7 +121,7 @@ export async function initTimerEngine(): Promise<boolean> {
  * server's own values are the only source.
  */
 export function applyEngineState(enginePayload: unknown): boolean {
-  if (!engine) {
+  if (!engine || failed) {
     return false;
   }
 
@@ -115,7 +136,13 @@ export function applyEngineState(enginePayload: unknown): boolean {
     return false;
   }
 
-  const accepted = engine.update(JSON.stringify(enginePayload), Date.now());
+  let accepted: boolean;
+  try {
+    accepted = engine.update(JSON.stringify(enginePayload), Date.now());
+  } catch (error) {
+    fail(error);
+    return false;
+  }
   if (!accepted) {
     if (!announced.rejected) {
       announced.rejected = true;
@@ -152,25 +179,57 @@ function schedule() {
   frame = requestAnimationFrame(tick);
 }
 
+/**
+ * Stops the engine for the life of the page. Logged once; the values on screen
+ * stay until the server's next packet, which the failure handler asks for.
+ */
+function fail(error: unknown) {
+  if (failed) {
+    return;
+  }
+  failed = true;
+  if (frame !== null) {
+    cancelAnimationFrame(frame);
+    frame = null;
+  }
+  console.error('[ontime] local timer engine failed, falling back to server updates', error);
+  failureHandler?.();
+}
+
 function tick() {
   frame = null;
 
-  if (!engine) {
+  if (!engine || failed) {
     return;
   }
 
-  const running = engine.is_running();
+  try {
+    advance(engine);
+  } catch (error) {
+    fail(error);
+    return;
+  }
+
+  // requestAnimationFrame pauses on a hidden tab, which is what we want: the next
+  // frame after it wakes recomputes from the absolute start time, so nothing drifts.
+  // The loop continues while idle so the clock does not freeze.
+  schedule();
+}
+
+/** One frame's worth of patches. Anything thrown here ends the engine, not the page. */
+function advance(local: OntimeTimer) {
+  const running = local.is_running();
   const now = Date.now();
   const interval = running ? PATCH_INTERVAL_MS : IDLE_PATCH_INTERVAL_MS;
 
   if (now - lastPatch >= interval) {
     lastPatch = now;
 
-    patchRuntimeProperty('clock', engine.clock(now));
+    patchRuntimeProperty('clock', local.clock(now));
 
     // the day moves on at midnight with no packet to say so; a plain compare, so
     // the rundown block is replaced only on the frame the day changes
-    const currentDay = engine.current_day(now);
+    const currentDay = local.current_day(now);
     const { rundown } = runtimeStore.getState();
     if (currentDay !== undefined && currentDay !== rundown.currentDay) {
       patchRuntimeProperty('rundown', { ...rundown, currentDay });
@@ -179,7 +238,7 @@ function tick() {
     // there is no timer to advance while nothing is running; the server's last
     // packet already holds the correct idle state
     if (running) {
-      const timer = engine.tick(now);
+      const timer = local.tick(now);
       if (timer) {
         patchRuntimeProperty('timer', JSON.parse(timer));
       }
@@ -189,7 +248,7 @@ function tick() {
     // the same function the server uses (plan 017, 2a); empty from a server that
     // predates it, or when nothing can move, and then the packet's figures stand
     if (now - lastOffsetPatch >= OFFSET_PATCH_INTERVAL_MS) {
-      const offset = engine.offset(now);
+      const offset = local.offset(now);
       if (offset && offset !== lastOffset) {
         lastOffset = offset;
         lastOffsetPatch = now;
@@ -197,9 +256,4 @@ function tick() {
       }
     }
   }
-
-  // requestAnimationFrame pauses on a hidden tab, which is what we want: the next
-  // frame after it wakes recomputes from the absolute start time, so nothing drifts.
-  // The loop continues while idle so the clock does not freeze.
-  schedule();
 }

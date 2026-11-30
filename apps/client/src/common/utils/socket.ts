@@ -49,7 +49,7 @@ import { addLog } from '../stores/logger';
 import { patchRuntime, patchRuntimeProperty } from '../stores/runtime';
 import { type ClockSample, clockSampleCount, measurePong } from './clockSync';
 import { nowInMillis } from './time';
-import { applyEngineState, initTimerEngine } from './timerEngine';
+import { applyEngineState, initTimerEngine, onEngineFailure } from './timerEngine';
 
 let websocket: WebSocket | null = null;
 /**
@@ -546,10 +546,23 @@ function announceEngine() {
     return;
   }
   engineAnnounced = true;
-  const payload = { engine: true } as unknown as Pick<
-    WsPacketToServer & { tag: MessageTag.ClientSet },
-    'payload'
-  >['payload'];
+  sendEngineFlag(true);
+}
+
+/**
+ * The engine broke after the server was told this screen counts by itself, so
+ * the room would otherwise keep its slow heartbeat and the screen would sit on
+ * stale figures. Withdrawing the claim brings the full heartbeat back.
+ * The engine stays off for the page, so a reconnect does not claim it again.
+ */
+onEngineFailure(() => {
+  if (engineAnnounced) {
+    sendEngineFlag(false);
+  }
+});
+
+function sendEngineFlag(engine: boolean) {
+  const payload = { engine } as unknown as Pick<WsPacketToServer & { tag: MessageTag.ClientSet }, 'payload'>['payload'];
   sendSocket(MessageTag.ClientSet, payload);
 }
 

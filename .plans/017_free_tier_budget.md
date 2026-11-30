@@ -170,3 +170,22 @@ New budget: a room with only engine screens costs ~60 requests an hour plus
 8 x (60 + 540) = **~4,800** a day (was ~33,000). Any screen without the
 engine (Companion, a script, an old bundle) brings back the 1 s heartbeat
 for that room while it is connected.
+
+### Follow-up: an engine that throws hands the screen back (2026-12-01)
+
+With the 60 s net, an engine that stops is no longer corrected each second:
+during local testing one TypeError inside the frame loop ended it, and the
+screen kept its last patched clock for good. Now (`timerEngine.ts`):
+
+- `tick()` runs the frame in `advance()` inside a try; a throw there, or in
+  `engine.update()`, calls `fail()` once: the loop is cancelled, one
+  `console.error`, and the engine stays off for the page (later packets are
+  shown as the server sent them).
+- `onEngineFailure` lets `socket.ts` send `client-set { engine: false }` if it
+  had claimed the engine, so the room's 1 s heartbeat comes back. The server
+  already handled `false` (`room.rs`, then `sync_alarm`). A reconnect does not
+  claim the engine again.
+- `window.__ontimeTimerEngine.status()` reports `failed`.
+- Tests: `__tests__/timerEngine.test.ts` (3, a fake engine that throws) and
+  `__tests__/socketEngine.test.ts` (3, the `engine` flags sent). Removing the
+  try or the `false` packet fails one test each.
