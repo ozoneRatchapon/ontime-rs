@@ -1,6 +1,6 @@
 # 017 — Keeping a show inside the free tier (free-tier work, item 2)
 
-Status: **step 1 done and deployed (2026-11-25), Pages `264d9e7e` / `401a4f71`; step 2 (2a + 2b, redesigned with no trade-off) deployed 2026-11-30 (Worker `df58caed`) and measured on production; the engine-failure fallback (2026-12-01, `e854c1b45`) is committed, not deployed.** The user's goal is to pay nothing.
+Status: **step 1 done and deployed (2026-11-25), Pages `264d9e7e` / `401a4f71`; step 2 (2a + 2b, redesigned with no trade-off) deployed 2026-11-30 (Worker `df58caed`) and measured on production; the engine-failure fallback and the cold-load fix (2026-12-01, `e854c1b45`, `441a65c1b`) deployed as Pages `index-DdYUSj4H.js`.** The user's goal is to pay nothing.
 
 ## The limits (Cloudflare docs, read 2026-11-25, pages dated November 2026)
 
@@ -209,4 +209,4 @@ have stood still for up to a minute.
   the clock skew is not off by the load time.
 - Tests: `socketEngine.test.ts` +2 (fed late with the arrival time; nothing
   when the engine never loads). Removing the late feed fails the first.
-
+- Deployed 2026-12-01 as Pages `index-DdYUSj4H.js` (both URLs hash-checked). Production `offset_engine.mjs` passed 3 of 3, the first straight after the deploy, where both earlier failures had been.
