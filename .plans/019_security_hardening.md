@@ -193,6 +193,10 @@ we do. Moving our four files to `jiff` would not let us remove the
 `deny.toml` ignore. Blocked on upstream `worker`; look again when a release
 makes chrono optional.
 
+Checked again 2026-11-30 (crates.io API): 0.9.0 (2026-11-11) is still the
+newest, chrono is still a required dependency (only `chrono-tz` is optional,
+behind `timezone`). Still blocked.
+
 ## 10. Dependabot's npm alerts — triaged, low priority
 
 GitHub listed 8 on 2026-11-25, all npm, none in what is deployed:
