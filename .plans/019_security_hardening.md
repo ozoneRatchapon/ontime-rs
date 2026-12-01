@@ -82,8 +82,8 @@ guessing, which was the real risk; the guard (item 1) stays as a second line.
   working), **Unlock room**.
 - **Migration: none needed.** A room locked before (raknong among them)
   keeps its token and every link made with it. It gets a random token only
-  when someone holding the link, an owner or the admin presses *Make a new
-  link*. Best done between events.
+  when someone holding the link, an owner or the admin presses _Make a new
+  link_. Best done between events.
 - The master token is unchanged: the digest of `SESSION_PASSWORD`, a secret
   kept in the Worker, not in storage.
 - Accepted: the token is stored as it is (share links need it). DO storage
@@ -99,10 +99,10 @@ guessing, which was the real risk; the guard (item 1) stays as a second line.
 `apps/client/public/_headers`, copied into the build by Vite:
 
 - Every page: `X-Content-Type-Options: nosniff`, `Referrer-Policy:
-  no-referrer` (share links carry `?token=`), a `Permissions-Policy` turning
+no-referrer` (share links carry `?token=`), a `Permissions-Policy` turning
   off camera, microphone, location, payment and USB.
 - Nothing may frame a page (`X-Frame-Options: DENY`, CSP `frame-ancestors
-  'none'`, plus `object-src 'none'; base-uri 'self'`), except the read-only
+'none'`, plus `object-src 'none'; base-uri 'self'`), except the read-only
   views people embed on purpose: `/timer`, `/countdown`, `/backstage`,
   `/studio`, `/timeline`, `/info`, `/teleprompter`. An allow-list, because an
   unknown path redirects inside the app and could otherwise frame the editor.

@@ -96,7 +96,11 @@ const { token } = await claim.json();
   const locked = await call(`/r/${room}/data/settings`, { ip, token });
   check('the room token is refused while locked', locked.status, 429);
   check('no token is still just a 401', (await call(`/r/${room}/data/settings`, { ip })).status, 401);
-  check('the integration API is behind the same door', (await call(`/r/${room}/api/version`, { ip, token })).status, 429);
+  check(
+    'the integration API is behind the same door',
+    (await call(`/r/${room}/api/version`, { ip, token })).status,
+    429,
+  );
   check('another client is let in', (await call(`/r/${room}/data/settings`, { ip: fresh(), token })).status, 200);
 }
 {
@@ -122,9 +126,17 @@ check(
 {
   const ip = fresh();
   for (let n = 0; n < 3 * FREE; n++) await call(`/r/${open}/data/settings`, { ip, token: 'stale-token' });
-  check('a stale token that is let in is not counted', (await call(`/r/${open}/data/settings`, { ip, token: 'stale' })).status, 200);
+  check(
+    'a stale token that is let in is not counted',
+    (await call(`/r/${open}/data/settings`, { ip, token: 'stale' })).status,
+    200,
+  );
   for (let n = 0; n <= FREE; n++) await call(`/r/${open}/data/activity`, { ip, token: `guess-${n}` });
-  check('guessing the master token at an admin-only route is', (await call(`/r/${open}/data/activity`, { ip, token: master })).status, 429);
+  check(
+    'guessing the master token at an admin-only route is',
+    (await call(`/r/${open}/data/activity`, { ip, token: master })).status,
+    429,
+  );
 }
 
 process.exit(failed ? 1 : 0);

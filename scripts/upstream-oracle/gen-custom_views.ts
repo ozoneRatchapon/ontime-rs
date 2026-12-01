@@ -7,8 +7,24 @@ import {
 } from '@upstream/apps/server/src/api-data/custom-views/customViews.service.ts';
 
 const slugs = [
-  'demo', 'a', 'stage-left', 'obs-2026', '0', 'a'.repeat(63), 'a'.repeat(64), '', '-a', 'a-', 'A', 'a_b',
-  'a b', 'a.b', 'ก', 'a--b', '../x', 'x/y',
+  'demo',
+  'a',
+  'stage-left',
+  'obs-2026',
+  '0',
+  'a'.repeat(63),
+  'a'.repeat(64),
+  '',
+  '-a',
+  'a-',
+  'A',
+  'a_b',
+  'a b',
+  'a.b',
+  'ก',
+  'a--b',
+  '../x',
+  'x/y',
 ];
 
 const page = (head: string, body = '') => `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;

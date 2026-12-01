@@ -1,3 +1,4 @@
+import { parseDatabaseModel } from '@upstream/apps/server/src/api-data/db/db.parser.ts';
 // The project file contract (plan 020): what upstream's own parseDatabaseModel
 // makes of a project file, which is what the Ontime app does with a file it
 // opens or imports. tests/project_file_tests.rs imports the same file into a
@@ -11,7 +12,6 @@ import {
   makeOntimeGroup,
   makeOntimeMilestone,
 } from '@upstream/apps/server/src/api-data/rundown/__mocks__/rundown.mocks.ts';
-import { parseDatabaseModel } from '@upstream/apps/server/src/api-data/db/db.parser.ts';
 import { demoDb } from '@upstream/apps/server/src/models/demoProject.ts';
 
 import { ev, H, MIN, rundownOf } from './rundown.ts';
@@ -58,7 +58,11 @@ const cases: [string, Record<string, unknown>][] = [
       settings: { version: '4.0.0', auxTimerNames: ['only one'] },
       project: { title: 'P', custom: [{ title: 'ok', value: 'v', url: 'u' }, { title: 1 }, 'text'] },
       viewSettings: { normalColor: '#abc' },
-      urlPresets: [{ alias: '', target: 'timer' }, { alias: 'x' }, { alias: 'ok', target: 'cuesheet', options: { a: 1 } }],
+      urlPresets: [
+        { alias: '', target: 'timer' },
+        { alias: 'x' },
+        { alias: 'ok', target: 'cuesheet', options: { a: 1 } },
+      ],
       customFields: {
         good: { type: 'text', colour: '#000', label: 'good' },
         wrongKey: { type: 'text', colour: '#000', label: 'Other' },
@@ -73,10 +77,7 @@ const cases: [string, Record<string, unknown>][] = [
       },
     },
   ],
-  [
-    'a project custom list that is not a list',
-    { settings, project: { title: 'P', custom: 'nope' } },
-  ],
+  ['a project custom list that is not a list', { settings, project: { title: 'P', custom: 'nope' } }],
   [
     'a rundown with groups, delays, milestones and broken references',
     {

@@ -42,7 +42,11 @@
         --ok: #3ccf8e;
         color-scheme: dark;
       }
-      * { box-sizing: border-box; margin: 0; padding: 0; }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
       body {
         background: var(--paper);
         color: var(--ink);
@@ -50,52 +54,194 @@
         line-height: 1.45;
         -webkit-font-smoothing: antialiased;
       }
-      main { max-width: 640px; margin: 0 auto; padding: 24px 18px 40px; }
-      :root.embed main { padding: 12px; }
-      header { margin-bottom: 18px; }
-      h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; }
-      .sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
-      .status { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 24px 18px 40px;
+      }
+      :root.embed main {
+        padding: 12px;
+      }
+      header {
+        margin-bottom: 18px;
+      }
+      h1 {
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 14px;
+        margin-top: 2px;
+      }
+      .status {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
       .chip {
-        font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
-        border: 1px solid var(--line); color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        color: var(--muted);
       }
-      .chip.live { background: var(--accent); border-color: var(--accent); color: #fff; }
+      .chip.live {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
       .chip.live::before {
-        content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%;
-        background: #fff; margin-right: 6px; vertical-align: 1px; animation: pulse 1.6s infinite;
+        content: '';
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #fff;
+        margin-right: 6px;
+        vertical-align: 1px;
+        animation: pulse 1.6s infinite;
       }
-      .chip.late { color: var(--warm); border-color: var(--warm); }
-      .chip.early, .chip.ontime { color: var(--ok); border-color: var(--ok); }
-      @keyframes pulse { 50% { opacity: 0.25; } }
+      .chip.late {
+        color: var(--warm);
+        border-color: var(--warm);
+      }
+      .chip.early,
+      .chip.ontime {
+        color: var(--ok);
+        border-color: var(--ok);
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.25;
+        }
+      }
       .now {
-        border: 1px solid var(--line); background: var(--card); border-radius: 16px;
-        padding: 16px; margin-bottom: 22px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 16px;
+        padding: 16px;
+        margin-bottom: 22px;
       }
-      .now[hidden] { display: none; }
-      .now .label { font-size: 12px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
-      .now .title { font-size: 20px; font-weight: 700; margin-top: 4px; }
-      .now .fields { color: var(--muted); font-size: 14px; }
-      .now .row { display: flex; align-items: baseline; justify-content: space-between; margin-top: 12px; }
-      .now .left { font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
-      .now .left.over { color: var(--warm); }
-      .now .next { color: var(--muted); font-size: 14px; text-align: right; max-width: 55%; }
-      .bar { height: 6px; border-radius: 3px; background: var(--line); margin-top: 10px; overflow: hidden; }
-      .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.5s linear; }
-      ol { list-style: none; }
-      li { display: grid; grid-template-columns: 56px 1fr; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
-      li .time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; padding-top: 1px; }
-      li .what { font-weight: 600; }
-      li .fields { color: var(--muted); font-size: 13px; font-weight: 400; }
-      li.done .what, li.done .time { opacity: 0.45; }
-      li.current { border-top-color: var(--accent); }
-      li.current .what { color: var(--accent); }
-      li.group { grid-template-columns: 1fr; padding-top: 18px; border-top: none; }
-      li.group .what { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-      li.milestone .what { font-weight: 400; font-style: italic; }
-      footer { color: var(--muted); font-size: 13px; margin-top: 18px; }
-      .offline footer::after { content: ' · offline, reconnecting'; color: var(--warm); }
-      .empty { color: var(--muted); padding: 30px 0; text-align: center; }
+      .now[hidden] {
+        display: none;
+      }
+      .now .label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--accent);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .now .title {
+        font-size: 20px;
+        font-weight: 700;
+        margin-top: 4px;
+      }
+      .now .fields {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .now .row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-top: 12px;
+      }
+      .now .left {
+        font-size: 34px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+      }
+      .now .left.over {
+        color: var(--warm);
+      }
+      .now .next {
+        color: var(--muted);
+        font-size: 14px;
+        text-align: right;
+        max-width: 55%;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 3px;
+        background: var(--line);
+        margin-top: 10px;
+        overflow: hidden;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--accent);
+        transition: width 0.5s linear;
+      }
+      ol {
+        list-style: none;
+      }
+      li {
+        display: grid;
+        grid-template-columns: 56px 1fr;
+        gap: 10px;
+        padding: 11px 0;
+        border-top: 1px solid var(--line);
+      }
+      li .time {
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+        font-size: 14px;
+        padding-top: 1px;
+      }
+      li .what {
+        font-weight: 600;
+      }
+      li .fields {
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 400;
+      }
+      li.done .what,
+      li.done .time {
+        opacity: 0.45;
+      }
+      li.current {
+        border-top-color: var(--accent);
+      }
+      li.current .what {
+        color: var(--accent);
+      }
+      li.group {
+        grid-template-columns: 1fr;
+        padding-top: 18px;
+        border-top: none;
+      }
+      li.group .what {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      li.milestone .what {
+        font-weight: 400;
+        font-style: italic;
+      }
+      footer {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 18px;
+      }
+      .offline footer::after {
+        content: ' · offline, reconnecting';
+        color: var(--warm);
+      }
+      .empty {
+        color: var(--muted);
+        padding: 30px 0;
+        text-align: center;
+      }
     </style>
   </head>
   <body>
@@ -124,23 +270,42 @@
       const lang = params.get('lang') || ((navigator.language || '').toLowerCase().startsWith('th') ? 'th' : 'en');
       /** Minutes, as hours and minutes once there is an hour. */
       function span(minutes) {
-        const h = Math.floor(minutes / 60), m = minutes % 60;
+        const h = Math.floor(minutes / 60),
+          m = minutes % 60;
         const th = lang === 'th';
         if (!h) return th ? `${m} นาที` : `${m} min`;
         return th ? `${h} ชม.${m ? ` ${m} นาที` : ''}` : `${h} h${m ? ` ${m} min` : ''}`;
       }
       const words = {
         en: {
-          live: 'Live now', paused: 'Paused', notStarted: 'Not started yet', ended: 'Not running',
-          now: 'On now', next: 'Next', late: (m) => `Running ${span(m)} late`, early: (m) => `${span(m)} ahead`,
-          onTime: 'On time', finish: (t) => `Expected to finish around ${t}`, planned: (t) => `Planned to finish at ${t}`,
-          empty: 'The agenda will appear here.', closed: 'This agenda is not public right now.',
+          live: 'Live now',
+          paused: 'Paused',
+          notStarted: 'Not started yet',
+          ended: 'Not running',
+          now: 'On now',
+          next: 'Next',
+          late: (m) => `Running ${span(m)} late`,
+          early: (m) => `${span(m)} ahead`,
+          onTime: 'On time',
+          finish: (t) => `Expected to finish around ${t}`,
+          planned: (t) => `Planned to finish at ${t}`,
+          empty: 'The agenda will appear here.',
+          closed: 'This agenda is not public right now.',
         },
         th: {
-          live: 'กำลังไลฟ์', paused: 'พักชั่วคราว', notStarted: 'ยังไม่เริ่ม', ended: 'ไม่ได้เดินเวลา',
-          now: 'ตอนนี้', next: 'ถัดไป', late: (m) => `ช้ากว่ากำหนด ${span(m)}`, early: (m) => `เร็วกว่ากำหนด ${span(m)}`,
-          onTime: 'ตรงเวลา', finish: (t) => `คาดว่าจะจบราว ${t}`, planned: (t) => `กำหนดจบ ${t}`,
-          empty: 'กำหนดการจะแสดงที่นี่', closed: 'กำหนดการนี้ยังไม่เปิดให้ดู',
+          live: 'กำลังไลฟ์',
+          paused: 'พักชั่วคราว',
+          notStarted: 'ยังไม่เริ่ม',
+          ended: 'ไม่ได้เดินเวลา',
+          now: 'ตอนนี้',
+          next: 'ถัดไป',
+          late: (m) => `ช้ากว่ากำหนด ${span(m)}`,
+          early: (m) => `เร็วกว่ากำหนด ${span(m)}`,
+          onTime: 'ตรงเวลา',
+          finish: (t) => `คาดว่าจะจบราว ${t}`,
+          planned: (t) => `กำหนดจบ ${t}`,
+          empty: 'กำหนดการจะแสดงที่นี่',
+          closed: 'กำหนดการนี้ยังไม่เปิดให้ดู',
         },
       }[lang === 'th' ? 'th' : 'en'];
       document.documentElement.lang = lang === 'th' ? 'th' : 'en';
@@ -170,11 +335,16 @@
       const clockText = (ms) => {
         const over = ms < 0;
         const total = over ? Math.floor(-ms / 1000) : Math.ceil(ms / 1000);
-        const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+        const h = Math.floor(total / 3600),
+          m = Math.floor((total % 3600) / 60),
+          s = total % 60;
         const two = (n) => String(n).padStart(2, '0');
         return `${over ? '-' : ''}${h ? `${h}:${two(m)}` : two(m)}:${two(s)}`;
       };
-      const fieldsText = (fields) => Object.entries(fields || {}).map(([, value]) => value).join(' · ');
+      const fieldsText = (fields) =>
+        Object.entries(fields || {})
+          .map(([, value]) => value)
+          .join(' · ');
 
       let agenda = null;
       let live = null;
@@ -228,8 +398,12 @@
           else if (offset <= -60000) chip(words.early(minutes), 'early');
           else chip(words.onTime, 'ontime');
         }
-        const end = live && live.offset.expectedEnd != null ? words.finish(hhmm(live.offset.expectedEnd))
-          : live && live.plannedEnd != null ? words.planned(hhmm(live.plannedEnd)) : '';
+        const end =
+          live && live.offset.expectedEnd != null
+            ? words.finish(hhmm(live.offset.expectedEnd))
+            : live && live.plannedEnd != null
+              ? words.planned(hhmm(live.plannedEnd))
+              : '';
         $('footer').textContent = end;
       }
 
@@ -243,13 +417,17 @@
             $('now-title').textContent = event.title || '';
             $('now-fields').textContent = fieldsText(event.fields);
             const base = live.timer.current;
-            const left = typeof base === 'number'
-              ? live.playback === 'play' ? base - (performance.now() - heardAt) : base
-              : null;
+            const left =
+              typeof base === 'number'
+                ? live.playback === 'play'
+                  ? base - (performance.now() - heardAt)
+                  : base
+                : null;
             $('left').textContent = left === null ? '' : clockText(left);
             $('left').classList.toggle('over', left !== null && left < 0);
             const total = live.timer.duration || 0;
-            $('bar').style.width = total > 0 && left !== null ? `${Math.min(100, Math.max(0, (1 - left / total) * 100))}%` : '0';
+            $('bar').style.width =
+              total > 0 && left !== null ? `${Math.min(100, Math.max(0, (1 - left / total) * 100))}%` : '0';
             const next = agenda.entries.find((e) => e.id === live.next);
             $('next').textContent = next ? `${words.next}: ${next.title}` : '';
           }
@@ -263,12 +441,18 @@
       function connect() {
         const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
         const socket = new WebSocket(`${scheme}://${location.host}/public/ws?room=${encodeURIComponent(room)}`);
-        socket.onopen = () => { retry = 1000; document.body.classList.remove('offline'); };
+        socket.onopen = () => {
+          retry = 1000;
+          document.body.classList.remove('offline');
+        };
         socket.onmessage = (message) => {
           const { tag, payload } = JSON.parse(message.data);
           if (tag !== 'public-data') return;
           if (payload.agenda) agenda = payload.agenda;
-          if (payload.live) { live = payload.live; heardAt = performance.now(); }
+          if (payload.live) {
+            live = payload.live;
+            heardAt = performance.now();
+          }
           if (agenda) renderAgenda();
           renderStatus();
         };

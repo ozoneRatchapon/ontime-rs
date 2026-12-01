@@ -82,7 +82,10 @@ try {
   });
   await page.goto(`${api}/r/${room}/public/agenda/?lang=th&theme=dark`);
   await page.waitForFunction(() => document.querySelectorAll('#list li').length >= 2, null, { timeout: 15000 });
-  check('the agenda, in order', (await page.locator('#list .what').allTextContents()).join(' | ') === 'Opening | Keynote');
+  check(
+    'the agenda, in order',
+    (await page.locator('#list .what').allTextContents()).join(' | ') === 'Opening | Keynote',
+  );
   check('with the planned times', (await page.locator('#list .time').allTextContents()).join(' ') === '10:00 10:30');
   check('and the presenter', (await page.locator('#list .fields').first().textContent()) === 'Ozone');
   check('the title', (await page.locator('#title').textContent()) === 'Road to Mainnet');

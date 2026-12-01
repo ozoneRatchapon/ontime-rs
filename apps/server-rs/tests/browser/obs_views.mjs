@@ -53,8 +53,20 @@ const open = async (path) => {
 try {
   const list = (await call('POST', '/data/rundowns', { title: 'Show' })).body;
   const rid = list.rundowns.find((r) => r.title === 'Show').id;
-  await call('POST', `/data/rundowns/${rid}/entry`, { type: 'event', title: 'Keynote', cue: '1', timeStart: 36000000, duration: 600000 });
-  await call('POST', `/data/rundowns/${rid}/entry`, { type: 'event', title: 'Short', cue: '2', timeStart: 36600000, duration: 3000 });
+  await call('POST', `/data/rundowns/${rid}/entry`, {
+    type: 'event',
+    title: 'Keynote',
+    cue: '1',
+    timeStart: 36000000,
+    duration: 600000,
+  });
+  await call('POST', `/data/rundowns/${rid}/entry`, {
+    type: 'event',
+    title: 'Short',
+    cue: '2',
+    timeStart: 36600000,
+    duration: 3000,
+  });
   await call('POST', `/data/rundowns/${rid}/load`);
   await call('POST', '/data/project', { title: 'Gala 2026' });
   token = (await call('POST', '/data/session/password', { lock: true })).body.token;
@@ -70,13 +82,17 @@ try {
   const inThree = new Date(Date.now() + 3 * 60000);
   const to = `${String(inThree.getUTCHours()).padStart(2, '0')}:${String(inThree.getUTCMinutes()).padStart(2, '0')}`;
   const countdown = await open(`obs-countdown/?to=${to}&accent=ff0000&label=เริ่มในอีก&font=Prompt`);
-  await countdown.waitForFunction(() => /^\d\d:\d\d$/.test(document.getElementById('count').textContent), null, { timeout: 15000 });
+  await countdown.waitForFunction(() => /^\d\d:\d\d$/.test(document.getElementById('count').textContent), null, {
+    timeout: 15000,
+  });
   const first = await countdown.locator('#count').textContent();
   check('counts down to the time in the address', /^0[23]:\d\d$/.test(first), first);
   await wait(2200);
   const later = await countdown.locator('#count').textContent();
   check('and keeps counting while the room sends nothing', later !== first, `${first} then ${later}`);
-  await countdown.waitForFunction(() => document.getElementById('title').textContent === 'Gala 2026', null, { timeout: 10000 }).catch(() => {});
+  await countdown
+    .waitForFunction(() => document.getElementById('title').textContent === 'Gala 2026', null, { timeout: 10000 })
+    .catch(() => {});
   check('the project title, read through the room', (await countdown.locator('#title').textContent()) === 'Gala 2026');
   check('the label from the address, in Thai', (await countdown.locator('#label').textContent()) === 'เริ่มในอีก');
   const accent = await countdown.locator('#count').evaluate((el) => getComputedStyle(el).color);
@@ -87,7 +103,9 @@ try {
 
   console.log('== BeThere theme (plan 024) ==');
   const themed = await open(`obs-countdown/?to=${to}&theme=bethere&accent=ff0000`);
-  await themed.waitForFunction(() => document.getElementById('title').textContent === 'Gala 2026', null, { timeout: 15000 });
+  await themed.waitForFunction(() => document.getElementById('title').textContent === 'Gala 2026', null, {
+    timeout: 15000,
+  });
   const navy = await themed.evaluate(() => getComputedStyle(document.body).backgroundColor);
   check('the theme paints the background navy', navy === 'rgb(18, 21, 42)', navy);
   const cream = await themed.locator('#title').evaluate((el) => getComputedStyle(el).color);
@@ -101,7 +119,11 @@ try {
     return document.fonts.check('800 40px Inter') && document.fonts.check('700 40px Anuphan', 'ไทย');
   });
   check('both fonts load from Google', loaded);
-  const box = await (await open('obs-timer/?theme=bethere')).locator('#box').evaluate((el) => getComputedStyle(el).backgroundColor);
+  const box = await (
+    await open('obs-timer/?theme=bethere')
+  )
+    .locator('#box')
+    .evaluate((el) => getComputedStyle(el).backgroundColor);
   check('the timer box is BeThere navy, see-through', box === 'rgba(18, 21, 42, 0.8)', box);
 
   console.log('== the timer ==');
@@ -110,7 +132,9 @@ try {
   check('hidden while nothing plays', await timer.locator('#box').evaluate((el) => el.classList.contains('hidden')));
   check('in the corner asked for', await timer.locator('#box').evaluate((el) => el.classList.contains('tl')));
   await call('GET', '/api/start/index/1');
-  await timer.waitForFunction(() => !document.getElementById('box').classList.contains('hidden'), null, { timeout: 10000 });
+  await timer.waitForFunction(() => !document.getElementById('box').classList.contains('hidden'), null, {
+    timeout: 10000,
+  });
   const running = await timer.locator('#time').textContent();
   check('shows the running event', /^(10:00|09:5\d)$/.test(running), running);
   check('with its title', (await timer.locator('#title').textContent()) === 'Keynote');
@@ -124,12 +148,16 @@ try {
   check('standing still when paused', (await timer.locator('#time').textContent()) === pausedAt, pausedAt);
   check('dimmed when paused', await timer.locator('#box').evaluate((el) => el.classList.contains('paused')));
   await call('GET', '/api/start/index/2');
-  await timer.waitForFunction(() => document.getElementById('time').textContent.startsWith('-'), null, { timeout: 15000 }).catch(() => {});
+  await timer
+    .waitForFunction(() => document.getElementById('time').textContent.startsWith('-'), null, { timeout: 15000 })
+    .catch(() => {});
   const over = await timer.locator('#time').textContent();
   check('over time, with a minus sign', over.startsWith('-'), over);
   check('in the danger colour', await timer.locator('#time').evaluate((el) => el.classList.contains('danger')));
   await call('GET', '/api/stop');
-  await timer.waitForFunction(() => document.getElementById('box').classList.contains('hidden'), null, { timeout: 10000 }).catch(() => {});
+  await timer
+    .waitForFunction(() => document.getElementById('box').classList.contains('hidden'), null, { timeout: 10000 })
+    .catch(() => {});
   check('hidden again once stopped', await timer.locator('#box').evaluate((el) => el.classList.contains('hidden')));
 
   check('no page errors and nothing the policy refused', problems.length === 0, problems.join(' | '));

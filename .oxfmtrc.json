@@ -16,6 +16,7 @@
     "node_modules",
     "playwright-report",
     "pnpm-lock.yaml",
+    "packages/ontime-core/src/css_override_example.css",
     "**/*.toml",
     "**/*.json",
     "!tsconfig.common.json",

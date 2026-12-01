@@ -49,23 +49,29 @@ try {
   const project = await call('GET', '/data/project');
   check('the project details are the file’s', project.body?.title, 'Ontime Demo Project');
   const list = (await call('GET', '/data/rundowns')).body;
-  check(
-    'its rundowns, and only those',
-    list.rundowns.map((r) => r.id).sort(),
-    Object.keys(demo.data.rundowns).sort(),
-  );
+  check('its rundowns, and only those', list.rundowns.map((r) => r.id).sort(), Object.keys(demo.data.rundowns).sort());
   check('the first one in the file is loaded', list.loaded, demo.data.firstRundown);
 
   console.log('== the room as a file for the app ==');
   const exported = await call('POST', '/data/db/export');
   check('export answers', exported.status, 200);
   // upstream's demo has no id; the room makes one, and keeps it from then on
-  check('the file has a project id', typeof exported.body?.projectId === 'string' && exported.body.projectId.length > 0, true);
   check(
-    'only what a project file carries',
-    Object.keys(exported.body ?? {}).sort(),
-    ['automation', 'customFields', 'project', 'projectId', 'rundowns', 'settings', 'teleprompter', 'urlPresets', 'viewSettings'],
+    'the file has a project id',
+    typeof exported.body?.projectId === 'string' && exported.body.projectId.length > 0,
+    true,
   );
+  check('only what a project file carries', Object.keys(exported.body ?? {}).sort(), [
+    'automation',
+    'customFields',
+    'project',
+    'projectId',
+    'rundowns',
+    'settings',
+    'teleprompter',
+    'urlPresets',
+    'viewSettings',
+  ]);
   const again = await call('POST', '/data/db/import', { file: JSON.stringify(exported.body) });
   check('it imports back', again.status, 200);
   check('and exports the same', (await call('POST', '/data/db/export')).body, exported.body);
@@ -81,11 +87,7 @@ try {
   const history = (await call('GET', '/data/snapshots')).body?.snapshots ?? [];
   check('each import copied the show first', history.length >= 2, true);
   const log = (await call('GET', '/data/activity')).body;
-  check(
-    'logged as an import',
-    log.lines.filter((line) => line.action === 'project-import').length,
-    2,
-  );
+  check('logged as an import', log.lines.filter((line) => line.action === 'project-import').length, 2);
 } finally {
   await fetch(`${base}/admin/rooms/${room}`, { method: 'DELETE', headers: { Authorization: `Bearer ${master}` } });
 }

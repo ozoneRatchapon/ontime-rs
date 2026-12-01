@@ -74,7 +74,14 @@ try {
   await call('POST', '/data/custom-fields', { label: 'Presenter', type: 'text', colour: '#000000' });
   await call('POST', '/data/custom-fields', { label: 'Backstage', type: 'text', colour: '#000000' });
   const add = (entry) => call('POST', `/data/rundowns/${rid}/entry`, { type: 'event', duration: 1800000, ...entry });
-  await add({ id: 'a', cue: '1', title: 'Opening', timeStart: 36000000, note: 'secret note', custom: { Presenter: 'Ozone', Backstage: 'crew only' } });
+  await add({
+    id: 'a',
+    cue: '1',
+    title: 'Opening',
+    timeStart: 36000000,
+    note: 'secret note',
+    custom: { Presenter: 'Ozone', Backstage: 'crew only' },
+  });
   await add({ id: 'b', cue: '2', title: 'Keynote', timeStart: 37800000, note: 'mic 3' });
   await add({ id: 's', cue: '3', title: 'Cancelled talk', timeStart: 39600000, skip: true });
   await call('POST', '/data/project', { title: 'Road to Mainnet' });
@@ -87,7 +94,11 @@ try {
   check('no socket', await early.opened, false);
   check('reads as off', json(await call('GET', '/data/public-feed')), { enabled: false, fields: [] });
   check('not turned on by a stranger', (await call('POST', '/data/public-feed', { enabled: true }, null)).status, 401);
-  check('only real custom fields', (await call('POST', '/data/public-feed', { enabled: true, fields: ['Nope'] })).status, 400);
+  check(
+    'only real custom fields',
+    (await call('POST', '/data/public-feed', { enabled: true, fields: ['Nope'] })).status,
+    400,
+  );
   const on = await call('POST', '/data/public-feed', { enabled: true, fields: ['Presenter'] });
   check('turned on by the room', [on.status, json(on)], [200, { enabled: true, fields: ['Presenter'] }]);
 
@@ -96,7 +107,11 @@ try {
   check('readable without a token', feed.status, 200);
   check('from any site', feed.headers.get('access-control-allow-origin'), '*');
   const body = json(feed);
-  check('the agenda, without the skipped event', body.agenda.entries.map((e) => e.title), ['Opening', 'Keynote']);
+  check(
+    'the agenda, without the skipped event',
+    body.agenda.entries.map((e) => e.title),
+    ['Opening', 'Keynote'],
+  );
   check('the named field, by its label', body.agenda.entries[0].fields, { Presenter: 'Ozone' });
   check('the project title', body.agenda.title, 'Road to Mainnet');
   for (const secret of ['secret note', 'mic 3', 'crew only', 'Cancelled talk', token]) {
@@ -104,13 +119,18 @@ try {
   }
   check('and the room itself still needs its token', (await call('GET', '/data/rundowns', null, null)).status, 401);
   const page = await call('GET', '/public/agenda/', null, null);
-  check('the attendee page', [page.status, (page.headers.get('content-security-policy') ?? '').startsWith('sandbox allow-scripts')], [200, true]);
+  check(
+    'the attendee page',
+    [page.status, (page.headers.get('content-security-policy') ?? '').startsWith('sandbox allow-scripts')],
+    [200, true],
+  );
 
   console.log('== the audience socket only listens ==');
   const audience = listen();
   check('opens without a token', await audience.opened, true);
   check('hears the agenda first', await until(() => audience.heard.some((m) => m.payload?.agenda)), true);
-  for (const tag of ['start', 'stop', 'addtime']) audience.socket.send(JSON.stringify({ tag, payload: tag === 'addtime' ? 60000 : undefined }));
+  for (const tag of ['start', 'stop', 'addtime'])
+    audience.socket.send(JSON.stringify({ tag, payload: tag === 'addtime' ? 60000 : undefined }));
   audience.socket.send(JSON.stringify({ tag: 'client-set', payload: { name: 'intruder' } }));
   await wait(800);
   check('what it sends changes nothing', json(await call('GET', '/public', null, null)).live.playback, 'stop');
@@ -120,11 +140,25 @@ try {
   console.log('== it hears the show ==');
   audience.heard.length = 0;
   await call('GET', '/api/start/index/1');
-  check('playback reaches it', await until(() => audience.heard.some((m) => m.payload?.live?.playback === 'play')), true);
+  check(
+    'playback reaches it',
+    await until(() => audience.heard.some((m) => m.payload?.live?.playback === 'play')),
+    true,
+  );
   check('with what is on now', audience.heard.find((m) => m.payload?.live)?.payload.live.now, 'a');
   audience.heard.length = 0;
-  check('the edit is taken', (await call('PUT', `/data/rundowns/${rid}/entry`, { id: 'b', title: 'Keynote: Firedancer' })).status, 200);
-  check('an edit reaches it', await until(() => audience.heard.some((m) => m.payload?.agenda?.entries?.some((e) => e.title === 'Keynote: Firedancer'))), true);
+  check(
+    'the edit is taken',
+    (await call('PUT', `/data/rundowns/${rid}/entry`, { id: 'b', title: 'Keynote: Firedancer' })).status,
+    200,
+  );
+  check(
+    'an edit reaches it',
+    await until(() =>
+      audience.heard.some((m) => m.payload?.agenda?.entries?.some((e) => e.title === 'Keynote: Firedancer')),
+    ),
+    true,
+  );
   const quiet = audience.heard.length;
   await wait(2500);
   check('a tick alone sends nothing', audience.heard.length, quiet);

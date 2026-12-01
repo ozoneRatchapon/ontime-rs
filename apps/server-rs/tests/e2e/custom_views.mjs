@@ -38,7 +38,8 @@ const json = (response) => {
     return null;
   }
 };
-const page = '<!doctype html><html><head><title>Stage</title></head><body><script>new WebSocket(`ws://${location.host}/ws`)</script></body></html>';
+const page =
+  '<!doctype html><html><head><title>Stage</title></head><body><script>new WebSocket(`ws://${location.host}/ws`)</script></body></html>';
 
 try {
   console.log('== the room keeps its pages ==');
@@ -46,8 +47,14 @@ try {
   check('none at first', json(await call('GET', '/data/custom-views')), { views: [] });
   check('the demo is restored', (await call('POST', '/data/custom-views/restore-demo')).status, 201);
   check('an upload', (await call('POST', '/data/custom-views/stage/upload', { html: page })).status, 201);
-  check('listed by name', json(await call('GET', '/data/custom-views')), { views: [{ slug: 'demo' }, { slug: 'stage' }] });
-  check('a name is not taken twice', (await call('POST', '/data/custom-views/stage/upload', { html: page })).status, 409);
+  check('listed by name', json(await call('GET', '/data/custom-views')), {
+    views: [{ slug: 'demo' }, { slug: 'stage' }],
+  });
+  check(
+    'a name is not taken twice',
+    (await call('POST', '/data/custom-views/stage/upload', { html: page })).status,
+    409,
+  );
   check('the demo can be restored again', (await call('POST', '/data/custom-views/restore-demo')).status, 201);
   const download = await call('GET', '/data/custom-views/stage/download');
   check('downloads as uploaded', download.text, page);
@@ -56,11 +63,19 @@ try {
   console.log('== what is refused ==');
   const external = '<!doctype html><html><head><script src="https://x.example/a.js"></script></head></html>';
   const refused = await call('POST', '/data/custom-views/bad/upload', { html: external });
-  check('an external script', [refused.status, json(refused)?.message], [400, 'External scripts are not allowed. Use inline <script> instead.']);
+  check(
+    'an external script',
+    [refused.status, json(refused)?.message],
+    [400, 'External scripts are not allowed. Use inline <script> instead.'],
+  );
   check('not html', (await call('POST', '/data/custom-views/bad/upload', { html: 'hello' })).status, 400);
   check('a bad name', (await call('POST', '/data/custom-views/Bad_Name/upload', { html: page })).status, 400);
   check('no page sent', (await call('POST', '/data/custom-views/bad/upload', {})).status, 422);
-  check('too large', (await call('POST', '/data/custom-views/big/upload', { html: `<html>${'x'.repeat(1_000_001)}</html>` })).status, 413);
+  check(
+    'too large',
+    (await call('POST', '/data/custom-views/big/upload', { html: `<html>${'x'.repeat(1_000_001)}</html>` })).status,
+    413,
+  );
   check('nothing refused was kept', json(await call('GET', '/data/custom-views')).views.length, 2);
 
   console.log('== a page as it is served ==');
@@ -71,11 +86,19 @@ try {
   check('sandboxed', policy.startsWith('sandbox allow-scripts'), true);
   check('without the worker origin', policy.includes('allow-same-origin'), false);
   check('talking only to its worker', policy.includes(`connect-src ${new URL(base).origin}`), true);
-  check('the room script first', served.text.indexOf('location.pathname.match') < served.text.indexOf('new WebSocket(`ws'), true);
+  check(
+    'the room script first',
+    served.text.indexOf('location.pathname.match') < served.text.indexOf('new WebSocket(`ws'),
+    true,
+  );
   check('the page itself after it', served.text.endsWith('</script></body></html>'), true);
   check('index.html too', (await call('GET', '/external/stage/index.html', null, null)).status, 200);
   check('an unknown page', (await call('GET', '/external/nope/', null, null)).status, 404);
-  check('a page named like a socket is still a page', (await call('GET', '/external/ws-stage/', null, null)).status, 404);
+  check(
+    'a page named like a socket is still a page',
+    (await call('GET', '/external/ws-stage/', null, null)).status,
+    404,
+  );
 
   console.log('== a locked room ==');
   const lock = json(await call('POST', '/data/session/password', { lock: true }));
@@ -96,11 +119,19 @@ try {
   console.log('== the OBS pages (plan 022) ==');
   check('added in one go', (await call('POST', '/data/custom-views/restore-obs')).status, 201);
   const slugs = json(await call('GET', '/data/custom-views')).views.map((v) => v.slug);
-  check('both listed', ['obs-countdown', 'obs-timer'].every((s) => slugs.includes(s)), true);
+  check(
+    'both listed',
+    ['obs-countdown', 'obs-timer'].every((s) => slugs.includes(s)),
+    true,
+  );
   check('put back, not refused, the second time', (await call('POST', '/data/custom-views/restore-obs')).status, 201);
   const obs = await call('GET', `/external/obs-timer/?token=${lock.token}`, null, null);
   check('served like any page', [obs.status, obs.text.includes('location.pathname.match')], [200, true]);
-  check('Google Fonts allowed for a theme', (obs.headers.get('content-security-policy') ?? '').includes('https://fonts.googleapis.com'), true);
+  check(
+    'Google Fonts allowed for a theme',
+    (obs.headers.get('content-security-policy') ?? '').includes('https://fonts.googleapis.com'),
+    true,
+  );
 } finally {
   await fetch(`${base}/admin/rooms/${room}`, { method: 'DELETE', headers: { Authorization: `Bearer ${master}` } });
 }
